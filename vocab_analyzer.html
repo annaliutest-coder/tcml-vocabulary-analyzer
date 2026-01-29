@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>華語文章詞彙分級分析器 | TCML Vocabulary Analyzer</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #2563EB;
+            --primary-dark: #1E40AF;
+            --bg-color: #F8FAFC;
+            --surface: #FFFFFF;
+            --text-main: #1E293B;
+            --text-secondary: #64748B;
+            --border: #E2E8F0;
+            
+            /* Level Colors */
+            --c-b1: #10B981; /* Green */
+            --c-b2: #3B82F6; /* Blue */
+            --c-b3: #8B5CF6; /* Purple */
+            --c-b4: #F59E0B; /* Orange */
+            --c-b5: #EF4444; /* Red */
+            --c-b6: #EC4899; /* Pink */
+            --c-unknown: #94A3B8; /* Gray */
+        }
+
+        * { box-sizing: border-box; }
+        
+        body {
+            font-family: 'Inter', 'Noto Sans TC', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            background: var(--surface);
+            padding: 1rem 2rem;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+
+        h1 { margin: 0; font-size: 1.25rem; font-weight: 700; color: var(--primary-dark); }
+        
+        main {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+            flex-direction: row;
+        }
+
+        /* Left Panel: Input */
+        .input-panel {
+            width: 40%;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid var(--border);
+            background: var(--surface);
+        }
+
+        .panel-title {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            color: var(--text-main);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        textarea {
+            flex: 1;
+            width: 100%;
+            padding: 1rem;
+            border: 1px solid var(--border);
+            border-radius: 0.5rem;
+            resize: none;
+            font-family: 'Noto Sans TC', sans-serif;
+            font-size: 1rem;
+            line-height: 1.6;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        textarea:focus { border-color: var(--primary); }
+
+        .action-bar {
+            margin-top: 1rem;
+            display: flex;
+            gap: 1rem;
+        }
+
+        button {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            font-weight: 600;
+            transition: background 0.2s;
+        }
+
+        button:hover { background-color: var(--primary-dark); }
+        button.secondary { background-color: white; color: var(--text-secondary); border: 1px solid var(--border); }
+        button.secondary:hover { background-color: var(--bg-color); }
+
+        /* Right Panel: Analysis */
+        .analysis-panel {
+            width: 60%;
+            padding: 1.5rem;
+            overflow-y: auto;
+            background: var(--bg-color);
+        }
+
+        /* Filter Section */
+        .filter-section {
+            background: #F1F5F9;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            margin-bottom: 1.5rem;
+            border: 1px solid var(--border);
+        }
+        
+        .filter-title {
+            font-size: 0.9rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .filter-controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            align-items: center;
+        }
+        
+        .level-check {
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+            font-size: 0.9rem;
+            cursor: pointer;
+        }
+        
+        select.level-select {
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+            border: 1px solid #ccc;
+        }
+
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+            gap: 0.75rem;
+            margin-bottom: 2rem;
+        }
+
+        .stat-card {
+            background: var(--surface);
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+            text-align: center;
+            border-top: 4px solid transparent;
+            opacity: 1;
+            transition: opacity 0.3s;
+        }
+        
+        .stat-card.hidden {
+            opacity: 0.3;
+        }
+
+        .stat-val { font-size: 1.25rem; font-weight: 700; display: block; }
+        .stat-label { font-size: 0.75rem; color: var(--text-secondary); }
+
+        .stat-card.b1 { border-color: var(--c-b1); color: var(--c-b1); }
+        .stat-card.b2 { border-color: var(--c-b2); color: var(--c-b2); }
+        .stat-card.b3 { border-color: var(--c-b3); color: var(--c-b3); }
+        .stat-card.b4 { border-color: var(--c-b4); color: var(--c-b4); }
+        .stat-card.b5 { border-color: var(--c-b5); color: var(--c-b5); }
+        .stat-card.b6 { border-color: var(--c-b6); color: var(--c-b6); }
+        .stat-card.unknown { border-color: var(--c-unknown); color: var(--text-secondary); }
+
+        .tabs {
+            display: flex;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 1.5rem;
+            background: var(--surface);
+            border-radius: 0.5rem 0.5rem 0 0;
+            padding: 0 1rem;
+        }
+
+        .tab {
+            padding: 1rem;
+            cursor: pointer;
+            color: var(--text-secondary);
+            font-weight: 500;
+            border-bottom: 2px solid transparent;
+        }
+
+        .tab.active {
+            color: var(--primary);
+            border-color: var(--primary);
+        }
+
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        .vocab-group {
+            background: var(--surface);
+            border-radius: 0.5rem;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+
+        .group-header {
+            font-size: 1.1rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .word-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+
+        .word-tag {
+            padding: 0.25rem 0.75rem;
+            border-radius: 99px;
+            font-size: 0.9rem;
+            background: #F1F5F9;
+            color: var(--text-main);
+            display: inline-flex;
+            align-items: center;
+        }
+        
+        .word-tag .lesson {
+            font-size: 0.7rem;
+            opacity: 0.7;
+            margin-left: 6px;
+            padding-left: 6px;
+            border-left: 1px solid rgba(0,0,0,0.1);
+        }
+
+        .word-tag.b1 { background: #ECFDF5; color: #065F46; }
+        .word-tag.b2 { background: #EFF6FF; color: #1E40AF; }
+        .word-tag.b3 { background: #F5F3FF; color: #5B21B6; }
+        .word-tag.b4 { background: #FEF3C7; color: #B45309; }
+        .word-tag.b5 { background: #FEE2E2; color: #B91C1C; }
+        .word-tag.b6 { background: #FCE7F3; color: #BE185D; }
+        .word-tag.unknown { background: #F1F5F9; color: #475569; }
+
+        /* Highlighted Text Mode */
+        .highlight-view {
+            line-height: 2;
+            font-size: 1.15rem;
+            white-space: pre-wrap;
+            color: #333;
+        }
+        
+        .h-word {
+            padding: 0 2px;
+            border-radius: 3px;
+        }
+        .h-word.ignored {
+            background-color: transparent !important;
+            border-bottom: none !important;
+            color: inherit !important;
+        }
+        
+        .bg-b1 { background-color: rgba(16, 185, 129, 0.2); border-bottom: 2px solid var(--c-b1); }
+        .bg-b2 { background-color: rgba(59, 130, 246, 0.2); border-bottom: 2px solid var(--c-b2); }
+        .bg-b3 { background-color: rgba(139, 92, 246, 0.2); border-bottom: 2px solid var(--c-b3); }
+        .bg-b4 { background-color: rgba(245, 158, 11, 0.2); border-bottom: 2px solid var(--c-b4); }
+        .bg-b5 { background-color: rgba(239, 68, 68, 0.2); border-bottom: 2px solid var(--c-b5); }
+        .bg-b6 { background-color: rgba(236, 72, 153, 0.2); border-bottom: 2px solid var(--c-b6); }
+        .bg-unknown { border-bottom: 2px dotted var(--c-unknown); background-color: rgba(148, 163, 184, 0.1); }
+        
+        .copy-btn {
+            font-size: 0.8rem;
+            padding: 4px 8px;
+            background:white; 
+            border:1px solid #ccc; 
+            color:#333;
+            cursor:pointer;
+            border-radius: 4px;
+        }
+        .copy-btn:hover { background: #f0f0f0; }
+        
+        .copy-all-btn {
+            margin-top: 1rem;
+            padding: 10px;
+            width: 100%;
+            background: #334155;
+            color: white;
+            border:none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        .copy-all-btn:hover { background: #1e293b; }
+
+        .table-view {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.95rem;
+        }
+        .table-view th, .table-view td {
+            padding: 8px 12px;
+            border-bottom: 1px solid #eee;
+            text-align: left;
+        }
+        .table-view th {
+            color: #666;
+            font-weight: 600;
+            background: #fafafa;
+        }
+        .table-view tr:last-child td { border-bottom: none; }
+
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>來學華語 - 文章詞彙分析器</h1>
+    <div style="font-size: 0.9rem; color: #666;">Analysis Tool</div>
+</header>
+
+<main>
+    <div class="input-panel">
+        <div class="panel-title">
+            <span>輸入文章</span>
+            <button class="secondary" onclick="clearText()" style="padding: 0.4rem 0.8rem; font-size: 0.8rem;">清空</button>
+        </div>
+        <textarea id="inputText" placeholder="請在此貼上中文文章..."></textarea>
+        <div class="action-bar">
+            <button onclick="analyzeText()">開始分析 Analysis</button>
+            <button class="secondary" onclick="loadExample()">載入範例 Example</button>
+        </div>
+    </div>
+
+    <div class="analysis-panel">
+        <div id="welcomeState" style="text-align: center; padding-top: 5rem; color: #94A3B8;">
+            <svg width="64" height="64" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="margin: 0 auto 1rem;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+            <p>請在左側輸入文章並點擊分析</p>
+        </div>
+
+        <div id="resultState" style="display: none;">
+            
+            <!-- Filters -->
+            <div class="filter-section">
+                <div class="filter-title">
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path></svg>
+                    <span>篩選設定 Filter</span>
+                </div>
+                <div class="filter-controls">
+                    <div>
+                        <label for="thresholdLevel">假設學生等級 (Hide below): </label>
+                        <select id="thresholdLevel" class="level-select" onchange="applyFilters()">
+                            <option value="None">無 (Show All)</option>
+                            <option value="B1">已學過 B1 (Hide B1)</option>
+                            <option value="B2">已學過 B2 (Hide B1-B2)</option>
+                            <option value="B3">已學過 B3 (Hide B1-B3)</option>
+                            <option value="B4">已學過 B4 (Hide B1-B4)</option>
+                            <option value="B5">已學過 B5 (Hide B1-B5)</option>
+                        </select>
+                    </div>
+                    <div style="border-left: 1px solid #ccc; padding-left: 1rem; margin-left: 0.5rem; display:flex; gap: 0.8rem; align-items:center;">
+                        <span style="font-size:0.85rem; font-weight:bold; color:#666;">顯示 Display:</span>
+                        <label class="level-check"><input type="checkbox" checked value="B1" onchange="toggleManualFilter()"> B1</label>
+                        <label class="level-check"><input type="checkbox" checked value="B2" onchange="toggleManualFilter()"> B2</label>
+                        <label class="level-check"><input type="checkbox" checked value="B3" onchange="toggleManualFilter()"> B3</label>
+                        <label class="level-check"><input type="checkbox" checked value="B4" onchange="toggleManualFilter()"> B4</label>
+                        <label class="level-check"><input type="checkbox" checked value="B5" onchange="toggleManualFilter()"> B5</label>
+                        <label class="level-check"><input type="checkbox" checked value="B6" onchange="toggleManualFilter()"> B6</label>
+                        <label class="level-check"><input type="checkbox" checked value="Unknown" onchange="toggleManualFilter()"> Unknown</label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="stats-grid" id="statsGrid">
+                <!-- JS injected stats -->
+            </div>
+
+            <div class="tabs">
+                <div class="tab active" onclick="switchTab('table')">生詞表 (List View)</div>
+                <div class="tab" onclick="switchTab('list')">詞彙標籤 (Tags)</div>
+                <div class="tab" onclick="switchTab('text')">文章標記 (Updates Text)</div>
+            </div>
+            
+            <!-- Tab 2: Table List -->
+            <div id="tab-table" class="tab-content active">
+                <button class="copy-all-btn" onclick="copyAllVisible()">複製目前顯示的所有詞彙 (Copy All Visible)</button>
+                <div id="vocabTableContainer" style="margin-top: 1rem;">
+                    <!-- JS Injected -->
+                </div>
+            </div>
+
+            <!-- Tab 1: Tags -->
+            <div id="tab-list" class="tab-content">
+                <div id="vocabListContainer"> 
+                    <!-- JS injected -->
+                </div>
+            </div>
+
+            <!-- Tab 3: Text -->
+            <div id="tab-text" class="tab-content">
+                <div class="vocab-group">
+                    <div class="highlight-view" id="highlightedText"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<script>
+    // Embedded Vocabulary Data
+    const vocabDb = {"您": {"level": "B1", "lesson": "B1L1", "full_code": "B1L1"}, "好": {"level": "B1", "lesson": "B1L1", "full_code": "B1L1"}, "我": {"level": "B1", "lesson": "B1L1", "full_code": "B1L1"}, "姓": {"level": "B1", "lesson": "B1L1", "full_code": "B1L1"}, "王": {"level": "B1", "lesson": "B1L1", "full_code": "B1L1"}, "叫": {"level": "B1", "lesson": "B1L1", "full_code": "B1L1"}, "什麼": {"level": "B1", "lesson": "B1L1", "full_code": "B1L1"}, "名字": {"level": "B1", "lesson": "B1L1", "full_code": "B1L1"}, "是": {"level": "B1", "lesson": "B1L1", "full_code": "B1L1"}, "人": {"level": "B1", "lesson": "B1L1", "full_code": "B1L1"}, "請問": {"level": "B1", "lesson": "B1L1", "full_code": "B1L1"}, "貴姓？": {"level": "B1", "lesson": "B1L1", "full_code": "B1L1"}, "哪國人？": {"level": "B1", "lesson": "B1L1", "full_code": "B1L1"}, "美國人": {"level": "B1", "lesson": "B1L1", "full_code": "B1L1"}, "您呢？": {"level": "B1", "lesson": "B1L1", "full_code": "B1L1"}, "臺灣人": {"level": "B1", "lesson": "B1L1", "full_code": "B1L1"}, "王明文": {"level": "B1", "lesson": "B1L1", "full_code": "B1L1"}, "美國": {"level": "B1", "lesson": "B1L1", "full_code": "B1L1"}, "臺灣": {"level": "B1", "lesson": "B1L1", "full_code": "B1L1"}, "台灣": {"level": "B1", "lesson": "B1L1", "full_code": "B1L1"}, "他": {"level": "B1", "lesson": "B1L1", "full_code": "B1L1"}, "張": {"level": "B1", "lesson": "B1L1", "full_code": "B1L1"}, "有": {"level": "B1", "lesson": "B1L2", "full_code": "B1L2"}, "兩": {"level": "B1", "lesson": "B1L2", "full_code": "B1L2"}, "個": {"level": "B1", "lesson": "B1L2", "full_code": "B1L2"}, "弟弟": {"level": "B1", "lesson": "B1L2", "full_code": "B1L2"}, "你": {"level": "B1", "lesson": "B1L2", "full_code": "B1L2"}, "妳": {"level": "B1", "lesson": "B1L2", "full_code": "B1L2"}, "嗎": {"level": "B1", "lesson": "B1L2", "full_code": "B1L2"}, "一": {"level": "B1", "lesson": "B1L2", "full_code": "B1L2"}, "姊姊": {"level": "B1", "lesson": "B1L2", "full_code": "B1L2"}, "姐姐": {"level": "B1", "lesson": "B1L2", "full_code": "B1L2"}, "也": {"level": "B1", "lesson": "B1L2", "full_code": "B1L2"}, "哥哥": {"level": "B1", "lesson": "B1L2", "full_code": "B1L2"}, "沒": {"level": "B1", "lesson": "B1L2", "full_code": "B1L2"}, "只": {"level": "B1", "lesson": "B1L2", "full_code": "B1L2"}, "兄弟姊妹": {"level": "B1", "lesson": "B1L2", "full_code": "B1L2"}, "妹妹": {"level": "B1", "lesson": "B1L2", "full_code": "B1L2"}, "她": {"level": "B1", "lesson": "B1L3", "full_code": "B1L3"}, "不": {"level": "B1", "lesson": "B1L3", "full_code": "B1L3"}, "學生": {"level": "B1", "lesson": "B1L3", "full_code": "B1L3"}, "大學": {"level": "B1", "lesson": "B1L3", "full_code": "B1L3"}, "在": {"level": "B1", "lesson": "B1L3", "full_code": "B1L3"}, "哪裡": {"level": "B1", "lesson": "B1L3", "full_code": "B1L3"}, "工作": {"level": "B1", "lesson": "B1L3", "full_code": "B1L3"}, "銀行": {"level": "B1", "lesson": "B1L3", "full_code": "B1L3"}, "先生": {"level": "B1", "lesson": "B1L3", "full_code": "B1L3"}, "電腦": {"level": "B1", "lesson": "B1L3", "full_code": "B1L3"}, "公司": {"level": "B1", "lesson": "B1L3", "full_code": "B1L3"}, "孩子": {"level": "B1", "lesson": "B1L3", "full_code": "B1L3"}, "兒子": {"level": "B1", "lesson": "B1L3", "full_code": "B1L3"}, "女兒": {"level": "B1", "lesson": "B1L3", "full_code": "B1L3"}, "小孩": {"level": "B1", "lesson": "B1L3", "full_code": "B1L3"}, "都": {"level": "B1", "lesson": "B1L3", "full_code": "B1L3"}, "小學": {"level": "B1", "lesson": "B1L3", "full_code": "B1L3"}, "畢業了": {"level": "B1", "lesson": "B1L3", "full_code": "B1L3"}, "結婚了": {"level": "B1", "lesson": "B1L3", "full_code": "B1L3"}, "他們": {"level": "B1", "lesson": "B1L3", "full_code": "B1L3"}, "她們": {"level": "B1", "lesson": "B1L3", "full_code": "B1L3"}, "念書": {"level": "B1", "lesson": "B1L3", "full_code": "B1L3"}, "法國": {"level": "B1", "lesson": "B1L3", "full_code": "B1L3"}, "和": {"level": "B1", "lesson": "B1L3", "full_code": "B1L3"}, "爸爸": {"level": "B1", "lesson": "B1L4", "full_code": "B1L4"}, "媽媽": {"level": "B1", "lesson": "B1L4", "full_code": "B1L4"}, "老師": {"level": "B1", "lesson": "B1L4", "full_code": "B1L4"}, "忙": {"level": "B1", "lesson": "B1L4", "full_code": "B1L4"}, "很": {"level": "B1", "lesson": "B1L4", "full_code": "B1L4"}, "每天": {"level": "B1", "lesson": "B1L4", "full_code": "B1L4"}, "累": {"level": "B1", "lesson": "B1L4", "full_code": "B1L4"}, "喜歡": {"level": "B1", "lesson": "B1L4", "full_code": "B1L4"}, "小孩子": {"level": "B1", "lesson": "B1L4", "full_code": "B1L4"}, "說": {"level": "B1", "lesson": "B1L4", "full_code": "B1L4"}, "教": {"level": "B1", "lesson": "B1L4", "full_code": "B1L4"}, "法文": {"level": "B1", "lesson": "B1L4", "full_code": "B1L4"}, "教書": {"level": "B1", "lesson": "B1L4", "full_code": "B1L4"}, "李": {"level": "B1", "lesson": "B1L4", "full_code": "B1L4"}, "今天": {"level": "B1", "lesson": "B1L4", "full_code": "B1L4"}, "這": {"level": "B1", "lesson": "B1L4", "full_code": "B1L4"}, "朋友": {"level": "B1", "lesson": "B1L5", "full_code": "B1L5"}, "認識": {"level": "B1", "lesson": "B1L5", "full_code": "B1L5"}, "高興": {"level": "B1", "lesson": "B1L5", "full_code": "B1L5"}, "平常": {"level": "B1", "lesson": "B1L5", "full_code": "B1L5"}, "住在": {"level": "B1", "lesson": "B1L5", "full_code": "B1L5"}, "現在": {"level": "B1", "lesson": "B1L5", "full_code": "B1L5"}, "學校": {"level": "B1", "lesson": "B1L5", "full_code": "B1L5"}, "放假": {"level": "B1", "lesson": "B1L5", "full_code": "B1L5"}, "來": {"level": "B1", "lesson": "B1L5", "full_code": "B1L5"}, "玩": {"level": "B1", "lesson": "B1L5", "full_code": "B1L5"}, "歡迎": {"level": "B1", "lesson": "B1L5", "full_code": "B1L5"}, "想": {"level": "B1", "lesson": "B1L5", "full_code": "B1L5"}, "去": {"level": "B1", "lesson": "B1L5", "full_code": "B1L5"}, "國家": {"level": "B1", "lesson": "B1L5", "full_code": "B1L5"}, "公園": {"level": "B1", "lesson": "B1L5", "full_code": "B1L5"}, "好久不見": {"level": "B1", "lesson": "B1L5", "full_code": "B1L5"}, "迪士尼樂園": {"level": "B1", "lesson": "B1L5", "full_code": "B1L5"}, "臺北": {"level": "B1", "lesson": "B1L5", "full_code": "B1L5"}, "台北": {"level": "B1", "lesson": "B1L5", "full_code": "B1L5"}, "加州": {"level": "B1", "lesson": "B1L5", "full_code": "B1L5"}, "誰": {"level": "B1", "lesson": "B1L5", "full_code": "B1L5"}, "父母": {"level": "B1", "lesson": "B1L5", "full_code": "B1L5"}, "運動": {"level": "B1", "lesson": "B1L6", "full_code": "B1L6"}, "做": {"level": "B1", "lesson": "B1L6", "full_code": "B1L6"}, "週末": {"level": "B1", "lesson": "B1L6", "full_code": "B1L6"}, "打": {"level": "B1", "lesson": "B1L6", "full_code": "B1L6"}, "網球": {"level": "B1", "lesson": "B1L6", "full_code": "B1L6"}, "聽": {"level": "B1", "lesson": "B1L6", "full_code": "B1L6"}, "音樂": {"level": "B1", "lesson": "B1L6", "full_code": "B1L6"}, "可是": {"level": "B1", "lesson": "B1L6", "full_code": "B1L6"}, "還": {"level": "B1", "lesson": "B1L6", "full_code": "B1L6"}, "看": {"level": "B1", "lesson": "B1L6", "full_code": "B1L6"}, "電視": {"level": "B1", "lesson": "B1L6", "full_code": "B1L6"}, "晚上": {"level": "B1", "lesson": "B1L6", "full_code": "B1L6"}, "常常": {"level": "B1", "lesson": "B1L6", "full_code": "B1L6"}, "家": {"level": "B1", "lesson": "B1L6", "full_code": "B1L6"}, "跑步": {"level": "B1", "lesson": "B1L6", "full_code": "B1L6"}, "唱歌": {"level": "B1", "lesson": "B1L6", "full_code": "B1L6"}, "跳舞": {"level": "B1", "lesson": "B1L6", "full_code": "B1L6"}, "上午": {"level": "B1", "lesson": "B1L6", "full_code": "B1L6"}, "太太": {"level": "B1", "lesson": "B1L6", "full_code": "B1L6"}, "哪": {"level": "B1", "lesson": "B1L7", "full_code": "B1L7"}, "位": {"level": "B1", "lesson": "B1L7", "full_code": "B1L7"}, "小姐": {"level": "B1", "lesson": "B1L7", "full_code": "B1L7"}, "喂": {"level": "B1", "lesson": "B1L7", "full_code": "B1L7"}, "林": {"level": "B1", "lesson": "B1L7", "full_code": "B1L7"}, "辦公室": {"level": "B1", "lesson": "B1L7", "full_code": "B1L7"}, "回來": {"level": "B1", "lesson": "B1L7", "full_code": "B1L7"}, "下午": {"level": "B1", "lesson": "B1L7", "full_code": "B1L7"}, "麻煩": {"level": "B1", "lesson": "B1L7", "full_code": "B1L7"}, "以後": {"level": "B1", "lesson": "B1L7", "full_code": "B1L7"}, "給": {"level": "B1", "lesson": "B1L7", "full_code": "B1L7"}, "電話": {"level": "B1", "lesson": "B1L7", "full_code": "B1L7"}, "手機": {"level": "B1", "lesson": "B1L7", "full_code": "B1L7"}, "號碼": {"level": "B1", "lesson": "B1L7", "full_code": "B1L7"}, "謝謝": {"level": "B1", "lesson": "B1L7", "full_code": "B1L7"}, "再見": {"level": "B1", "lesson": "B1L7", "full_code": "B1L7"}, "O": {"level": "B1", "lesson": "B1L7", "full_code": "B1L7"}, "零": {"level": "B1", "lesson": "B1L7", "full_code": "B1L7"}, "二": {"level": "B1", "lesson": "B1L7", "full_code": "B1L7"}, "三": {"level": "B1", "lesson": "B1L7", "full_code": "B1L7"}, "四": {"level": "B1", "lesson": "B1L7", "full_code": "B1L7"}, "五": {"level": "B1", "lesson": "B1L7", "full_code": "B1L7"}, "六": {"level": "B1", "lesson": "B1L7", "full_code": "B1L7"}, "七": {"level": "B1", "lesson": "B1L7", "full_code": "B1L7"}, "八": {"level": "B1", "lesson": "B1L7", "full_code": "B1L7"}, "九": {"level": "B1", "lesson": "B1L7", "full_code": "B1L7"}, "什麼時候": {"level": "B1", "lesson": "B1L7", "full_code": "B1L7"}, "打電話": {"level": "B1", "lesson": "B1L7", "full_code": "B1L7"}, "幾號": {"level": "B1", "lesson": "B1L7", "full_code": "B1L7"}, "好的": {"level": "B1", "lesson": "B1L7", "full_code": "B1L7"}, "不客氣": {"level": "B1", "lesson": "B1L7", "full_code": "B1L7"}, "台一銀行": {"level": "B1", "lesson": "B1L7", "full_code": "B1L7"}, "林美美": {"level": "B1", "lesson": "B1L7", "full_code": "B1L7"}, "北電公司": {"level": "B1", "lesson": "B1L7", "full_code": "B1L7"}, "十": {"level": "B1", "lesson": "B1L7", "full_code": "B1L7"}, "百": {"level": "B1", "lesson": "B1L7", "full_code": "B1L7"}, "祝": {"level": "B1", "lesson": "B1L8", "full_code": "B1L8"}, "生日": {"level": "B1", "lesson": "B1L8", "full_code": "B1L8"}, "快樂": {"level": "B1", "lesson": "B1L8", "full_code": "B1L8"}, "大哥": {"level": "B1", "lesson": "B1L8", "full_code": "B1L8"}, "明天": {"level": "B1", "lesson": "B1L8", "full_code": "B1L8"}, "月": {"level": "B1", "lesson": "B1L8", "full_code": "B1L8"}, "號": {"level": "B1", "lesson": "B1L8", "full_code": "B1L8"}, "噢": {"level": "B1", "lesson": "B1L8", "full_code": "B1L8"}, "歲": {"level": "B1", "lesson": "B1L8", "full_code": "B1L8"}, "要": {"level": "B1", "lesson": "B1L8", "full_code": "B1L8"}, "禮物": {"level": "B1", "lesson": "B1L8", "full_code": "B1L8"}, "雙": {"level": "B1", "lesson": "B1L8", "full_code": "B1L8"}, "運動鞋": {"level": "B1", "lesson": "B1L8", "full_code": "B1L8"}, "買": {"level": "B1", "lesson": "B1L8", "full_code": "B1L8"}, "請": {"level": "B1", "lesson": "B1L8", "full_code": "B1L8"}, "吃": {"level": "B1", "lesson": "B1L8", "full_code": "B1L8"}, "大餐": {"level": "B1", "lesson": "B1L8", "full_code": "B1L8"}, "是啊": {"level": "B1", "lesson": "B1L8", "full_code": "B1L8"}, "可以嗎": {"level": "B1", "lesson": "B1L8", "full_code": "B1L8"}, "好不好": {"level": "B1", "lesson": "B1L8", "full_code": "B1L8"}, "沒問題": {"level": "B1", "lesson": "B1L8", "full_code": "B1L8"}, "今年": {"level": "B1", "lesson": "B1L8", "full_code": "B1L8"}, "送": {"level": "B1", "lesson": "B1L8", "full_code": "B1L8"}, "日": {"level": "B1", "lesson": "B1L8", "full_code": "B1L8"}, "星期五": {"level": "B1", "lesson": "B1L9", "full_code": "B1L9"}, "時間": {"level": "B1", "lesson": "B1L9", "full_code": "B1L9"}, "同事": {"level": "B1", "lesson": "B1L9", "full_code": "B1L9"}, "餐廳": {"level": "B1", "lesson": "B1L9", "full_code": "B1L9"}, "跟": {"level": "B1", "lesson": "B1L9", "full_code": "B1L9"}, "一起": {"level": "B1", "lesson": "B1L9", "full_code": "B1L9"}, "星期六": {"level": "B1", "lesson": "B1L9", "full_code": "B1L9"}, "行": {"level": "B1", "lesson": "B1L9", "full_code": "B1L9"}, "下課": {"level": "B1", "lesson": "B1L9", "full_code": "B1L9"}, "點": {"level": "B1", "lesson": "B1L9", "full_code": "B1L9"}, "半": {"level": "B1", "lesson": "B1L9", "full_code": "B1L9"}, "見": {"level": "B1", "lesson": "B1L9", "full_code": "B1L9"}, "那": {"level": "B1", "lesson": "B1L9", "full_code": "B1L9"}, "牛肉麵": {"level": "B1", "lesson": "B1L9", "full_code": "B1L9"}, "最": {"level": "B1", "lesson": "B1L9", "full_code": "B1L9"}, "好吃": {"level": "B1", "lesson": "B1L9", "full_code": "B1L9"}, "吃飯": {"level": "B1", "lesson": "B1L9", "full_code": "B1L9"}, "不行": {"level": "B1", "lesson": "B1L9", "full_code": "B1L9"}, "怎麼樣": {"level": "B1", "lesson": "B1L9", "full_code": "B1L9"}, "太好了": {"level": "B1", "lesson": "B1L9", "full_code": "B1L9"}, "美味餐廳": {"level": "B1", "lesson": "B1L9", "full_code": "B1L9"}, "年": {"level": "B1", "lesson": "B1L9", "full_code": "B1L9"}, "晚飯": {"level": "B1", "lesson": "B1L9", "full_code": "B1L9"}, "學": {"level": "B1", "lesson": "B1L10", "full_code": "B1L10"}, "中文": {"level": "B1", "lesson": "B1L10", "full_code": "B1L10"}, "難": {"level": "B1", "lesson": "B1L10", "full_code": "B1L10"}, "休息": {"level": "B1", "lesson": "B1L10", "full_code": "B1L10"}, "一下": {"level": "B1", "lesson": "B1L10", "full_code": "B1L10"}, "喝": {"level": "B1", "lesson": "B1L10", "full_code": "B1L10"}, "杯": {"level": "B1", "lesson": "B1L10", "full_code": "B1L10"}, "咖啡": {"level": "B1", "lesson": "B1L10", "full_code": "B1L10"}, "吧": {"level": "B1", "lesson": "B1L10", "full_code": "B1L10"}, "得": {"level": "B1", "lesson": "B1L10", "full_code": "B1L10"}, "覺得": {"level": "B1", "lesson": "B1L10", "full_code": "B1L10"}, "自己": {"level": "B1", "lesson": "B1L10", "full_code": "B1L10"}, "不錯": {"level": "B1", "lesson": "B1L10", "full_code": "B1L10"}, "會": {"level": "B1", "lesson": "B1L10", "full_code": "B1L10"}, "多少": {"level": "B1", "lesson": "B1L10", "full_code": "B1L10"}, "差不多": {"level": "B1", "lesson": "B1L10", "full_code": "B1L10"}, "字": {"level": "B1", "lesson": "B1L10", "full_code": "B1L10"}, "練習": {"level": "B1", "lesson": "B1L10", "full_code": "B1L10"}, "說話": {"level": "B1", "lesson": "B1L10", "full_code": "B1L10"}, "寫字": {"level": "B1", "lesson": "B1L10", "full_code": "B1L10"}, "有一點": {"level": "B1", "lesson": "B1L10", "full_code": "B1L10"}, "聊天": {"level": "B1", "lesson": "B1L10", "full_code": "B1L10"}, "做飯": {"level": "B1", "lesson": "B1L10", "full_code": "B1L10"}, "快": {"level": "B1", "lesson": "B1L10", "full_code": "B1L10"}, "貴": {"level": "B1", "lesson": "B1L10", "full_code": "B1L10"}, "天氣": {"level": "B2", "lesson": "B2L1", "full_code": "B2L1"}, "這裡": {"level": "B2", "lesson": "B2L1", "full_code": "B2L1"}, "真": {"level": "B2", "lesson": "B2L1", "full_code": "B2L1"}, "舒服": {"level": "B2", "lesson": "B2L1", "full_code": "B2L1"}, "夏天": {"level": "B2", "lesson": "B2L1", "full_code": "B2L1"}, "比": {"level": "B2", "lesson": "B2L1", "full_code": "B2L1"}, "春天": {"level": "B2", "lesson": "B2L1", "full_code": "B2L1"}, "秋天": {"level": "B2", "lesson": "B2L1", "full_code": "B2L1"}, "冷": {"level": "B2", "lesson": "B2L1", "full_code": "B2L1"}, "熱": {"level": "B2", "lesson": "B2L1", "full_code": "B2L1"}, "冬天": {"level": "B2", "lesson": "B2L1", "full_code": "B2L1"}, "太": {"level": "B2", "lesson": "B2L1", "full_code": "B2L1"}, "時候": {"level": "B2", "lesson": "B2L1", "full_code": "B2L1"}, "對": {"level": "B2", "lesson": "B2L1", "full_code": "B2L1"}, "能": {"level": "B2", "lesson": "B2L1", "full_code": "B2L1"}, "出來": {"level": "B2", "lesson": "B2L1", "full_code": "B2L1"}, "可能": {"level": "B2", "lesson": "B2L1", "full_code": "B2L1"}, "希望": {"level": "B2", "lesson": "B2L1", "full_code": "B2L1"}, "晴天": {"level": "B2", "lesson": "B2L1", "full_code": "B2L1"}, "太…了": {"level": "B2", "lesson": "B2L1", "full_code": "B2L1"}, "下雪": {"level": "B2", "lesson": "B2L1", "full_code": "B2L1"}, "下雨": {"level": "B2", "lesson": "B2L1", "full_code": "B2L1"}, "天氣預報": {"level": "B2", "lesson": "B2L1", "full_code": "B2L1"}, "…的時候": {"level": "B2", "lesson": "B2L1", "full_code": "B2L1"}, "昨天": {"level": "B2", "lesson": "B2L1", "full_code": "B2L1"}, "大": {"level": "B2", "lesson": "B2L1", "full_code": "B2L1"}, "一定": {"level": "B2", "lesson": "B2L1", "full_code": "B2L1"}, "家人": {"level": "B2", "lesson": "B2L2", "full_code": "B2L2"}, "回": {"level": "B2", "lesson": "B2L2", "full_code": "B2L2"}, "帽子": {"level": "B2", "lesson": "B2L2", "full_code": "B2L2"}, "件": {"level": "B2", "lesson": "B2L2", "full_code": "B2L2"}, "衣服": {"level": "B2", "lesson": "B2L2", "full_code": "B2L2"}, "盒": {"level": "B2", "lesson": "B2L2", "full_code": "B2L2"}, "巧克力": {"level": "B2", "lesson": "B2L2", "full_code": "B2L2"}, "網路": {"level": "B2", "lesson": "B2L2", "full_code": "B2L2"}, "商店": {"level": "B2", "lesson": "B2L2", "full_code": "B2L2"}, "東西": {"level": "B2", "lesson": "B2L2", "full_code": "B2L2"}, "比較": {"level": "B2", "lesson": "B2L2", "full_code": "B2L2"}, "方便": {"level": "B2", "lesson": "B2L2", "full_code": "B2L2"}, "又": {"level": "B2", "lesson": "B2L2", "full_code": "B2L2"}, "便宜": {"level": "B2", "lesson": "B2L2", "full_code": "B2L2"}, "因為": {"level": "B2", "lesson": "B2L2", "full_code": "B2L2"}, "所以": {"level": "B2", "lesson": "B2L2", "full_code": "B2L2"}, "百貨公司": {"level": "B2", "lesson": "B2L2", "full_code": "B2L2"}, "背包": {"level": "B2", "lesson": "B2L2", "full_code": "B2L2"}, "旅行": {"level": "B2", "lesson": "B2L2", "full_code": "B2L2"}, "有用": {"level": "B2", "lesson": "B2L2", "full_code": "B2L2"}, "太陽眼鏡": {"level": "B2", "lesson": "B2L2", "full_code": "B2L2"}, "上網": {"level": "B2", "lesson": "B2L2", "full_code": "B2L2"}, "逛街": {"level": "B2", "lesson": "B2L2", "full_code": "B2L2"}, "有空": {"level": "B2", "lesson": "B2L2", "full_code": "B2L2"}, "出門": {"level": "B2", "lesson": "B2L2", "full_code": "B2L2"}, "下星期": {"level": "B2", "lesson": "B2L2", "full_code": "B2L2"}, "去年": {"level": "B2", "lesson": "B2L2", "full_code": "B2L2"}, "明年": {"level": "B2", "lesson": "B2L2", "full_code": "B2L2"}, "為什麼": {"level": "B2", "lesson": "B2L2", "full_code": "B2L2"}, "上星期": {"level": "B2", "lesson": "B2L2", "full_code": "B2L2"}, "紅燒": {"level": "B2", "lesson": "B2L3", "full_code": "B2L3"}, "魚": {"level": "B2", "lesson": "B2L3", "full_code": "B2L3"}, "非常": {"level": "B2", "lesson": "B2L3", "full_code": "B2L3"}, "愛": {"level": "B2", "lesson": "B2L3", "full_code": "B2L3"}, "豆腐": {"level": "B2", "lesson": "B2L3", "full_code": "B2L3"}, "還是": {"level": "B2", "lesson": "B2L3", "full_code": "B2L3"}, "青菜": {"level": "B2", "lesson": "B2L3", "full_code": "B2L3"}, "炸": {"level": "B2", "lesson": "B2L3", "full_code": "B2L3"}, "盤": {"level": "B2", "lesson": "B2L3", "full_code": "B2L3"}, "炒": {"level": "B2", "lesson": "B2L3", "full_code": "B2L3"}, "碗": {"level": "B2", "lesson": "B2L3", "full_code": "B2L3"}, "白飯": {"level": "B2", "lesson": "B2L3", "full_code": "B2L3"}, "酸": {"level": "B2", "lesson": "B2L3", "full_code": "B2L3"}, "辣": {"level": "B2", "lesson": "B2L3", "full_code": "B2L3"}, "湯": {"level": "B2", "lesson": "B2L3", "full_code": "B2L3"}, "好喝": {"level": "B2", "lesson": "B2L3", "full_code": "B2L3"}, "瓶": {"level": "B2", "lesson": "B2L3", "full_code": "B2L3"}, "啤酒": {"level": "B2", "lesson": "B2L3", "full_code": "B2L3"}, "包子": {"level": "B2", "lesson": "B2L3", "full_code": "B2L3"}, "那麼": {"level": "B2", "lesson": "B2L3", "full_code": "B2L3"}, "豆沙包": {"level": "B2", "lesson": "B2L3", "full_code": "B2L3"}, "服務員": {"level": "B2", "lesson": "B2L3", "full_code": "B2L3"}, "紅燒魚": {"level": "B2", "lesson": "B2L3", "full_code": "B2L3"}, "酸辣湯": {"level": "B2", "lesson": "B2L3", "full_code": "B2L3"}, "炸豆腐": {"level": "B2", "lesson": "B2L3", "full_code": "B2L3"}, "炒青菜": {"level": "B2", "lesson": "B2L3", "full_code": "B2L3"}, "聽說": {"level": "B2", "lesson": "B2L3", "full_code": "B2L3"}, "點菜": {"level": "B2", "lesson": "B2L3", "full_code": "B2L3"}, "加": {"level": "B2", "lesson": "B2L4", "full_code": "B2L4"}, "牛奶": {"level": "B2", "lesson": "B2L4", "full_code": "B2L4"}, "糖": {"level": "B2", "lesson": "B2L4", "full_code": "B2L4"}, "冰": {"level": "B2", "lesson": "B2L4", "full_code": "B2L4"}, "中": {"level": "B2", "lesson": "B2L4", "full_code": "B2L4"}, "小": {"level": "B2", "lesson": "B2L4", "full_code": "B2L4"}, "紅茶": {"level": "B2", "lesson": "B2L4", "full_code": "B2L4"}, "別的": {"level": "B2", "lesson": "B2L4", "full_code": "B2L4"}, "塊": {"level": "B2", "lesson": "B2L4", "full_code": "B2L4"}, "蛋糕": {"level": "B2", "lesson": "B2L4", "full_code": "B2L4"}, "甜": {"level": "B2", "lesson": "B2L4", "full_code": "B2L4"}, "鹹": {"level": "B2", "lesson": "B2L4", "full_code": "B2L4"}, "雞": {"level": "B2", "lesson": "B2L4", "full_code": "B2L4"}, "肉": {"level": "B2", "lesson": "B2L4", "full_code": "B2L4"}, "三明治": {"level": "B2", "lesson": "B2L4", "full_code": "B2L4"}, "如果": {"level": "B2", "lesson": "B2L4", "full_code": "B2L4"}, "就": {"level": "B2", "lesson": "B2L4", "full_code": "B2L4"}, "飲料": {"level": "B2", "lesson": "B2L4", "full_code": "B2L4"}, "一樣": {"level": "B2", "lesson": "B2L4", "full_code": "B2L4"}, "水": {"level": "B2", "lesson": "B2L4", "full_code": "B2L4"}, "等": {"level": "B2", "lesson": "B2L4", "full_code": "B2L4"}, "馬上": {"level": "B2", "lesson": "B2L4", "full_code": "B2L4"}, "咖啡店": {"level": "B2", "lesson": "B2L4", "full_code": "B2L4"}, "雞肉三明治": {"level": "B2", "lesson": "B2L4", "full_code": "B2L4"}, "冰水": {"level": "B2", "lesson": "B2L4", "full_code": "B2L4"}, "外套": {"level": "B2", "lesson": "B2L5", "full_code": "B2L5"}, "樣子": {"level": "B2", "lesson": "B2L5", "full_code": "B2L5"}, "顏色": {"level": "B2", "lesson": "B2L5", "full_code": "B2L5"}, "好看": {"level": "B2", "lesson": "B2L5", "full_code": "B2L5"}, "藍色": {"level": "B2", "lesson": "B2L5", "full_code": "B2L5"}, "黑色": {"level": "B2", "lesson": "B2L5", "full_code": "B2L5"}, "穿": {"level": "B2", "lesson": "B2L5", "full_code": "B2L5"}, "最近": {"level": "B2", "lesson": "B2L5", "full_code": "B2L5"}, "胖": {"level": "B2", "lesson": "B2L5", "full_code": "B2L5"}, "了": {"level": "B2", "lesson": "B2L5", "full_code": "B2L5"}, "條": {"level": "B2", "lesson": "B2L5", "full_code": "B2L5"}, "裙子": {"level": "B2", "lesson": "B2L5", "full_code": "B2L5"}, "白色": {"level": "B2", "lesson": "B2L5", "full_code": "B2L5"}, "試": {"level": "B2", "lesson": "B2L5", "full_code": "B2L5"}, "雖然": {"level": "B2", "lesson": "B2L5", "full_code": "B2L5"}, "錢": {"level": "B2", "lesson": "B2L5", "full_code": "B2L5"}, "長褲": {"level": "B2", "lesson": "B2L5", "full_code": "B2L5"}, "一共": {"level": "B2", "lesson": "B2L5", "full_code": "B2L5"}, "運動衫": {"level": "B2", "lesson": "B2L5", "full_code": "B2L5"}, "毛": {"level": "B2", "lesson": "B2L5", "full_code": "B2L5"}, "付": {"level": "B2", "lesson": "B2L5", "full_code": "B2L5"}, "現金": {"level": "B2", "lesson": "B2L5", "full_code": "B2L5"}, "信用卡": {"level": "B2", "lesson": "B2L5", "full_code": "B2L5"}, "再": {"level": "B2", "lesson": "B2L5", "full_code": "B2L5"}, "付錢": {"level": "B2", "lesson": "B2L5", "full_code": "B2L5"}, "中號": {"level": "B2", "lesson": "B2L5", "full_code": "B2L5"}, "大號": {"level": "B2", "lesson": "B2L5", "full_code": "B2L5"}, "刷卡": {"level": "B2", "lesson": "B2L5", "full_code": "B2L5"}, "分": {"level": "B2", "lesson": "B2L5", "full_code": "B2L5"}, "南區": {"level": "B2", "lesson": "B2L6", "full_code": "B2L6"}, "離": {"level": "B2", "lesson": "B2L6", "full_code": "B2L6"}, "遠": {"level": "B2", "lesson": "B2L6", "full_code": "B2L6"}, "從": {"level": "B2", "lesson": "B2L6", "full_code": "B2L6"}, "東區": {"level": "B2", "lesson": "B2L6", "full_code": "B2L6"}, "城市": {"level": "B2", "lesson": "B2L6", "full_code": "B2L6"}, "附近": {"level": "B2", "lesson": "B2L6", "full_code": "B2L6"}, "那裡": {"level": "B2", "lesson": "B2L6", "full_code": "B2L6"}, "近": {"level": "B2", "lesson": "B2L6", "full_code": "B2L6"}, "到": {"level": "B2", "lesson": "B2L6", "full_code": "B2L6"}, "分鐘": {"level": "B2", "lesson": "B2L6", "full_code": "B2L6"}, "超級市場": {"level": "B2", "lesson": "B2L6", "full_code": "B2L6"}, "社區": {"level": "B2", "lesson": "B2L6", "full_code": "B2L6"}, "游泳池": {"level": "B2", "lesson": "B2L6", "full_code": "B2L6"}, "天天": {"level": "B2", "lesson": "B2L6", "full_code": "B2L6"}, "地方": {"level": "B2", "lesson": "B2L6", "full_code": "B2L6"}, "搬家": {"level": "B2", "lesson": "B2L6", "full_code": "B2L6"}, "搬到": {"level": "B2", "lesson": "B2L6", "full_code": "B2L6"}, "開車": {"level": "B2", "lesson": "B2L6", "full_code": "B2L6"}, "多久": {"level": "B2", "lesson": "B2L6", "full_code": "B2L6"}, "買菜": {"level": "B2", "lesson": "B2L6", "full_code": "B2L6"}, "游泳": {"level": "B2", "lesson": "B2L6", "full_code": "B2L6"}, "走路": {"level": "B2", "lesson": "B2L6", "full_code": "B2L6"}, "鐘頭": {"level": "B2", "lesson": "B2L6", "full_code": "B2L6"}, "日本": {"level": "B2", "lesson": "B2L6", "full_code": "B2L6"}, "蘋果": {"level": "B2", "lesson": "B2L6", "full_code": "B2L6"}, "旁邊": {"level": "B2", "lesson": "B2L7", "full_code": "B2L7"}, "恭喜": {"level": "B2", "lesson": "B2L7", "full_code": "B2L7"}, "新": {"level": "B2", "lesson": "B2L7", "full_code": "B2L7"}, "客氣": {"level": "B2", "lesson": "B2L7", "full_code": "B2L7"}, "客廳": {"level": "B2", "lesson": "B2L7", "full_code": "B2L7"}, "水果": {"level": "B2", "lesson": "B2L7", "full_code": "B2L7"}, "點心": {"level": "B2", "lesson": "B2L7", "full_code": "B2L7"}, "漂亮": {"level": "B2", "lesson": "B2L7", "full_code": "B2L7"}, "介紹": {"level": "B2", "lesson": "B2L7", "full_code": "B2L7"}, "房子": {"level": "B2", "lesson": "B2L7", "full_code": "B2L7"}, "樓下": {"level": "B2", "lesson": "B2L7", "full_code": "B2L7"}, "廚房": {"level": "B2", "lesson": "B2L7", "full_code": "B2L7"}, "樓上": {"level": "B2", "lesson": "B2L7", "full_code": "B2L7"}, "房間": {"level": "B2", "lesson": "B2L7", "full_code": "B2L7"}, "間": {"level": "B2", "lesson": "B2L7", "full_code": "B2L7"}, "浴室": {"level": "B2", "lesson": "B2L7", "full_code": "B2L7"}, "後面": {"level": "B2", "lesson": "B2L7", "full_code": "B2L7"}, "對面": {"level": "B2", "lesson": "B2L7", "full_code": "B2L7"}, "外面": {"level": "B2", "lesson": "B2L7", "full_code": "B2L7"}, "請進": {"level": "B2", "lesson": "B2L7", "full_code": "B2L7"}, "散步": {"level": "B2", "lesson": "B2L7", "full_code": "B2L7"}, "前面": {"level": "B2", "lesson": "B2L7", "full_code": "B2L7"}, "裡面": {"level": "B2", "lesson": "B2L7", "full_code": "B2L7"}, "左邊": {"level": "B2", "lesson": "B2L7", "full_code": "B2L7"}, "右邊": {"level": "B2", "lesson": "B2L7", "full_code": "B2L7"}, "上面": {"level": "B2", "lesson": "B2L7", "full_code": "B2L7"}, "下面": {"level": "B2", "lesson": "B2L7", "full_code": "B2L7"}, "賣": {"level": "B2", "lesson": "B2L8", "full_code": "B2L8"}, "早上": {"level": "B2", "lesson": "B2L8", "full_code": "B2L8"}, "起床": {"level": "B2", "lesson": "B2L8", "full_code": "B2L8"}, "先": {"level": "B2", "lesson": "B2L8", "full_code": "B2L8"}, "洗": {"level": "B2", "lesson": "B2L8", "full_code": "B2L8"}, "頭髮": {"level": "B2", "lesson": "B2L8", "full_code": "B2L8"}, "然後": {"level": "B2", "lesson": "B2L8", "full_code": "B2L8"}, "早飯": {"level": "B2", "lesson": "B2L8", "full_code": "B2L8"}, "蛋": {"level": "B2", "lesson": "B2L8", "full_code": "B2L8"}, "果汁": {"level": "B2", "lesson": "B2L8", "full_code": "B2L8"}, "上班": {"level": "B2", "lesson": "B2L8", "full_code": "B2L8"}, "樓": {"level": "B2", "lesson": "B2L8", "full_code": "B2L8"}, "漢堡": {"level": "B2", "lesson": "B2L8", "full_code": "B2L8"}, "可樂": {"level": "B2", "lesson": "B2L8", "full_code": "B2L8"}, "冰淇淋": {"level": "B2", "lesson": "B2L8", "full_code": "B2L8"}, "下班": {"level": "B2", "lesson": "B2L8", "full_code": "B2L8"}, "離開": {"level": "B2", "lesson": "B2L8", "full_code": "B2L8"}, "帶": {"level": "B2", "lesson": "B2L8", "full_code": "B2L8"}, "狗": {"level": "B2", "lesson": "B2L8", "full_code": "B2L8"}, "電影": {"level": "B2", "lesson": "B2L8", "full_code": "B2L8"}, "遊戲": {"level": "B2", "lesson": "B2L8", "full_code": "B2L8"}, "準備": {"level": "B2", "lesson": "B2L8", "full_code": "B2L8"}, "一天": {"level": "B2", "lesson": "B2L8", "full_code": "B2L8"}, "洗澡": {"level": "B2", "lesson": "B2L8", "full_code": "B2L8"}, "洗頭髮": {"level": "B2", "lesson": "B2L8", "full_code": "B2L8"}, "一樓": {"level": "B2", "lesson": "B2L8", "full_code": "B2L8"}, "有時候": {"level": "B2", "lesson": "B2L8", "full_code": "B2L8"}, "看書": {"level": "B2", "lesson": "B2L8", "full_code": "B2L8"}, "感冒": {"level": "B2", "lesson": "B2L9", "full_code": "B2L9"}, "醫院": {"level": "B2", "lesson": "B2L9", "full_code": "B2L9"}, "醫生": {"level": "B2", "lesson": "B2L9", "full_code": "B2L9"}, "頭": {"level": "B2", "lesson": "B2L9", "full_code": "B2L9"}, "痛": {"level": "B2", "lesson": "B2L9", "full_code": "B2L9"}, "肚子": {"level": "B2", "lesson": "B2L9", "full_code": "B2L9"}, "流": {"level": "B2", "lesson": "B2L9", "full_code": "B2L9"}, "鼻水": {"level": "B2", "lesson": "B2L9", "full_code": "B2L9"}, "咳嗽": {"level": "B2", "lesson": "B2L9", "full_code": "B2L9"}, "但是": {"level": "B2", "lesson": "B2L9", "full_code": "B2L9"}, "發燒": {"level": "B2", "lesson": "B2L9", "full_code": "B2L9"}, "多": {"level": "B2", "lesson": "B2L9", "full_code": "B2L9"}, "需要": {"level": "B2", "lesson": "B2L9", "full_code": "B2L9"}, "藥": {"level": "B2", "lesson": "B2L9", "full_code": "B2L9"}, "怎麼": {"level": "B2", "lesson": "B2L9", "full_code": "B2L9"}, "生病": {"level": "B2", "lesson": "B2L9", "full_code": "B2L9"}, "已經": {"level": "B2", "lesson": "B2L9", "full_code": "B2L9"}, "健康": {"level": "B2", "lesson": "B2L9", "full_code": "B2L9"}, "重要": {"level": "B2", "lesson": "B2L9", "full_code": "B2L9"}, "注意": {"level": "B2", "lesson": "B2L9", "full_code": "B2L9"}, "身體": {"level": "B2", "lesson": "B2L9", "full_code": "B2L9"}, "應該": {"level": "B2", "lesson": "B2L9", "full_code": "B2L9"}, "打算": {"level": "B2", "lesson": "B2L9", "full_code": "B2L9"}, "開始": {"level": "B2", "lesson": "B2L9", "full_code": "B2L9"}, "怎麼了": {"level": "B2", "lesson": "B2L9", "full_code": "B2L9"}, "流鼻水": {"level": "B2", "lesson": "B2L9", "full_code": "B2L9"}, "好多了": {"level": "B2", "lesson": "B2L9", "full_code": "B2L9"}, "論文": {"level": "B2", "lesson": "B2L10", "full_code": "B2L10"}, "計畫": {"level": "B2", "lesson": "B2L10", "full_code": "B2L10"}, "找": {"level": "B2", "lesson": "B2L10", "full_code": "B2L10"}, "休假": {"level": "B2", "lesson": "B2L10", "full_code": "B2L10"}, "出國": {"level": "B2", "lesson": "B2L10", "full_code": "B2L10"}, "過": {"level": "B2", "lesson": "B2L10", "full_code": "B2L10"}, "亞洲": {"level": "B2", "lesson": "B2L10", "full_code": "B2L10"}, "有意思": {"level": "B2", "lesson": "B2L10", "full_code": "B2L10"}, "機會": {"level": "B2", "lesson": "B2L10", "full_code": "B2L10"}, "假期長": {"level": "B2", "lesson": "B2L10", "full_code": "B2L10"}, "短": {"level": "B2", "lesson": "B2L10", "full_code": "B2L10"}, "找到": {"level": "B2", "lesson": "B2L10", "full_code": "B2L10"}, "一些": {"level": "B2", "lesson": "B2L10", "full_code": "B2L10"}, "上課": {"level": "B2", "lesson": "B2L10", "full_code": "B2L10"}, "英文": {"level": "B2", "lesson": "B2L10", "full_code": "B2L10"}, "同學": {"level": "B3", "lesson": "B3L1", "full_code": "B3L1"}, "大家": {"level": "B3", "lesson": "B3L1", "full_code": "B3L1"}, "學期": {"level": "B3", "lesson": "B3L1", "full_code": "B3L1"}, "第": {"level": "B3", "lesson": "B3L1", "full_code": "B3L1"}, "度假": {"level": "B3", "lesson": "B3L1", "full_code": "B3L1"}, "加班": {"level": "B3", "lesson": "B3L1", "full_code": "B3L1"}, "辛苦": {"level": "B3", "lesson": "B3L1", "full_code": "B3L1"}, "啊": {"level": "B3", "lesson": "B3L1", "full_code": "B3L1"}, "教室": {"level": "B3", "lesson": "B3L1", "full_code": "B3L1"}, "事": {"level": "B3", "lesson": "B3L1", "full_code": "B3L1"}, "以前": {"level": "B3", "lesson": "B3L1", "full_code": "B3L1"}, "換": {"level": "B3", "lesson": "B3L1", "full_code": "B3L1"}, "南部": {"level": "B3", "lesson": "B3L1", "full_code": "B3L1"}, "繼續": {"level": "B3", "lesson": "B3L1", "full_code": "B3L1"}, "平安": {"level": "B3", "lesson": "B3L1", "full_code": "B3L1"}, "貿易": {"level": "B3", "lesson": "B3L1", "full_code": "B3L1"}, "興趣": {"level": "B3", "lesson": "B3L1", "full_code": "B3L1"}, "收集": {"level": "B3", "lesson": "B3L1", "full_code": "B3L1"}, "鳥": {"level": "B3", "lesson": "B3L1", "full_code": "B3L1"}, "貓": {"level": "B3", "lesson": "B3L1", "full_code": "B3L1"}, "照片": {"level": "B3", "lesson": "B3L1", "full_code": "B3L1"}, "敲門": {"level": "B3", "lesson": "B3L1", "full_code": "B3L1"}, "照相": {"level": "B3", "lesson": "B3L1", "full_code": "B3L1"}, "墨西哥": {"level": "B3", "lesson": "B3L1", "full_code": "B3L1"}, "張家安": {"level": "B3", "lesson": "B3L1", "full_code": "B3L1"}, "海邊": {"level": "B3", "lesson": "B3L2", "full_code": "B3L2"}, "風景": {"level": "B3", "lesson": "B3L2", "full_code": "B3L2"}, "次": {"level": "B3", "lesson": "B3L2", "full_code": "B3L2"}, "輕鬆": {"level": "B3", "lesson": "B3L2", "full_code": "B3L2"}, "坐": {"level": "B3", "lesson": "B3L2", "full_code": "B3L2"}, "船": {"level": "B3", "lesson": "B3L2", "full_code": "B3L2"}, "潛水": {"level": "B3", "lesson": "B3L2", "full_code": "B3L2"}, "各": {"level": "B3", "lesson": "B3L2", "full_code": "B3L2"}, "種": {"level": "B3", "lesson": "B3L2", "full_code": "B3L2"}, "容易": {"level": "B3", "lesson": "B3L2", "full_code": "B3L2"}, "教練": {"level": "B3", "lesson": "B3L2", "full_code": "B3L2"}, "到處": {"level": "B3", "lesson": "B3L2", "full_code": "B3L2"}, "曬": {"level": "B3", "lesson": "B3L2", "full_code": "B3L2"}, "旅館": {"level": "B3", "lesson": "B3L2", "full_code": "B3L2"}, "美": {"level": "B3", "lesson": "B3L2", "full_code": "B3L2"}, "一邊天上": {"level": "B3", "lesson": "B3L2", "full_code": "B3L2"}, "星星": {"level": "B3", "lesson": "B3L2", "full_code": "B3L2"}, "心情": {"level": "B3", "lesson": "B3L2", "full_code": "B3L2"}, "搭": {"level": "B3", "lesson": "B3L2", "full_code": "B3L2"}, "飛機": {"level": "B3", "lesson": "B3L2", "full_code": "B3L2"}, "租": {"level": "B3", "lesson": "B3L2", "full_code": "B3L2"}, "決定": {"level": "B3", "lesson": "B3L2", "full_code": "B3L2"}, "有一天": {"level": "B3", "lesson": "B3L2", "full_code": "B3L2"}, "海裡": {"level": "B3", "lesson": "B3L2", "full_code": "B3L2"}, "聽起來": {"level": "B3", "lesson": "B3L2", "full_code": "B3L2"}, "看到": {"level": "B3", "lesson": "B3L2", "full_code": "B3L2"}, "感恩節": {"level": "B3", "lesson": "B3L3", "full_code": "B3L3"}, "嗨": {"level": "B3", "lesson": "B3L3", "full_code": "B3L3"}, "趕快": {"level": "B3", "lesson": "B3L3", "full_code": "B3L3"}, "外國": {"level": "B3", "lesson": "B3L3", "full_code": "B3L3"}, "熱鬧": {"level": "B3", "lesson": "B3L3", "full_code": "B3L3"}, "可以": {"level": "B3", "lesson": "B3L3", "full_code": "B3L3"}, "參加": {"level": "B3", "lesson": "B3L3", "full_code": "B3L3"}, "菜": {"level": "B3", "lesson": "B3L3", "full_code": "B3L3"}, "怕": {"level": "B3", "lesson": "B3L3", "full_code": "B3L3"}, "來不及": {"level": "B3", "lesson": "B3L3", "full_code": "B3L3"}, "早": {"level": "B3", "lesson": "B3L3", "full_code": "B3L3"}, "一點": {"level": "B3", "lesson": "B3L3", "full_code": "B3L3"}, "幫忙": {"level": "B3", "lesson": "B3L3", "full_code": "B3L3"}, "這樣": {"level": "B3", "lesson": "B3L3", "full_code": "B3L3"}, "建議": {"level": "B3", "lesson": "B3L3", "full_code": "B3L3"}, "烤": {"level": "B3", "lesson": "B3L3", "full_code": "B3L3"}, "火雞": {"level": "B3", "lesson": "B3L3", "full_code": "B3L3"}, "馬鈴薯泥": {"level": "B3", "lesson": "B3L3", "full_code": "B3L3"}, "沙拉": {"level": "B3", "lesson": "B3L3", "full_code": "B3L3"}, "麵包": {"level": "B3", "lesson": "B3L3", "full_code": "B3L3"}, "甜點": {"level": "B3", "lesson": "B3L3", "full_code": "B3L3"}, "南瓜派": {"level": "B3", "lesson": "B3L3", "full_code": "B3L3"}, "好像": {"level": "B3", "lesson": "B3L3", "full_code": "B3L3"}, "或是": {"level": "B3", "lesson": "B3L3", "full_code": "B3L3"}, "開心": {"level": "B3", "lesson": "B3L3", "full_code": "B3L3"}, "回家": {"level": "B3", "lesson": "B3L3", "full_code": "B3L3"}, "過節": {"level": "B3", "lesson": "B3L3", "full_code": "B3L3"}, "早一點": {"level": "B3", "lesson": "B3L3", "full_code": "B3L3"}, "烤火雞": {"level": "B3", "lesson": "B3L3", "full_code": "B3L3"}, "晚": {"level": "B3", "lesson": "B3L3", "full_code": "B3L3"}, "派": {"level": "B3", "lesson": "B3L4", "full_code": "B3L4"}, "記得": {"level": "B3", "lesson": "B3L4", "full_code": "B3L4"}, "哇": {"level": "B3", "lesson": "B3L4", "full_code": "B3L4"}, "當然": {"level": "B3", "lesson": "B3L4", "full_code": "B3L4"}, "分公司": {"level": "B3", "lesson": "B3L4", "full_code": "B3L4"}, "科技": {"level": "B3", "lesson": "B3L4", "full_code": "B3L4"}, "情形": {"level": "B3", "lesson": "B3L4", "full_code": "B3L4"}, "了解": {"level": "B3", "lesson": "B3L4", "full_code": "B3L4"}, "至少": {"level": "B3", "lesson": "B3L4", "full_code": "B3L4"}, "知道": {"level": "B3", "lesson": "B3L4", "full_code": "B3L4"}, "方面": {"level": "B3", "lesson": "B3L4", "full_code": "B3L4"}, "發展": {"level": "B3", "lesson": "B3L4", "full_code": "B3L4"}, "相當": {"level": "B3", "lesson": "B3L4", "full_code": "B3L4"}, "有名": {"level": "B3", "lesson": "B3L4", "full_code": "B3L4"}, "合作": {"level": "B3", "lesson": "B3L4", "full_code": "B3L4"}, "產品": {"level": "B3", "lesson": "B3L4", "full_code": "B3L4"}, "世界": {"level": "B3", "lesson": "B3L4", "full_code": "B3L4"}, "以為": {"level": "B3", "lesson": "B3L4", "full_code": "B3L4"}, "一直": {"level": "B3", "lesson": "B3L4", "full_code": "B3L4"}, "經驗": {"level": "B3", "lesson": "B3L4", "full_code": "B3L4"}, "未來": {"level": "B3", "lesson": "B3L4", "full_code": "B3L4"}, "幫助": {"level": "B3", "lesson": "B3L4", "full_code": "B3L4"}, "剛": {"level": "B3", "lesson": "B3L4", "full_code": "B3L4"}, "約": {"level": "B3", "lesson": "B3L4", "full_code": "B3L4"}, "見面": {"level": "B3", "lesson": "B3L4", "full_code": "B3L4"}, "烏龍茶": {"level": "B3", "lesson": "B3L5", "full_code": "B3L5"}, "香": {"level": "B3", "lesson": "B3L5", "full_code": "B3L5"}, "後天": {"level": "B3", "lesson": "B3L5", "full_code": "B3L5"}, "聞": {"level": "B3", "lesson": "B3L5", "full_code": "B3L5"}, "味道": {"level": "B3", "lesson": "B3L5", "full_code": "B3L5"}, "不同": {"level": "B3", "lesson": "B3L5", "full_code": "B3L5"}, "濃": {"level": "B3", "lesson": "B3L5", "full_code": "B3L5"}, "淡": {"level": "B3", "lesson": "B3L5", "full_code": "B3L5"}, "選": {"level": "B3", "lesson": "B3L5", "full_code": "B3L5"}, "泡": {"level": "B3", "lesson": "B3L5", "full_code": "B3L5"}, "華人": {"level": "B3", "lesson": "B3L5", "full_code": "B3L5"}, "習慣": {"level": "B3", "lesson": "B3L5", "full_code": "B3L5"}, "不用": {"level": "B3", "lesson": "B3L5", "full_code": "B3L5"}, "說明": {"level": "B3", "lesson": "B3L5", "full_code": "B3L5"}, "有趣": {"level": "B3", "lesson": "B3L5", "full_code": "B3L5"}, "品質": {"level": "B3", "lesson": "B3L5", "full_code": "B3L5"}, "嗯": {"level": "B3", "lesson": "B3L5", "full_code": "B3L5"}, "苦": {"level": "B3", "lesson": "B3L5", "full_code": "B3L5"}, "特別": {"level": "B3", "lesson": "B3L5", "full_code": "B3L5"}, "要是": {"level": "B3", "lesson": "B3L5", "full_code": "B3L5"}, "東方美人茶": {"level": "B3", "lesson": "B3L5", "full_code": "B3L5"}, "喝茶": {"level": "B3", "lesson": "B3L5", "full_code": "B3L5"}, "一切": {"level": "B3", "lesson": "B3L6", "full_code": "B3L6"}, "完": {"level": "B3", "lesson": "B3L6", "full_code": "B3L6"}, "不過": {"level": "B3", "lesson": "B3L6", "full_code": "B3L6"}, "適應": {"level": "B3", "lesson": "B3L6", "full_code": "B3L6"}, "壓力": {"level": "B3", "lesson": "B3L6", "full_code": "B3L6"}, "還好": {"level": "B3", "lesson": "B3L6", "full_code": "B3L6"}, "熱心": {"level": "B3", "lesson": "B3L6", "full_code": "B3L6"}, "願意": {"level": "B3", "lesson": "B3L6", "full_code": "B3L6"}, "懂": {"level": "B3", "lesson": "B3L6", "full_code": "B3L6"}, "資料": {"level": "B3", "lesson": "B3L6", "full_code": "B3L6"}, "解決": {"level": "B3", "lesson": "B3L6", "full_code": "B3L6"}, "部門": {"level": "B3", "lesson": "B3L6", "full_code": "B3L6"}, "年輕": {"level": "B3", "lesson": "B3L6", "full_code": "B3L6"}, "個性": {"level": "B3", "lesson": "B3L6", "full_code": "B3L6"}, "活潑": {"level": "B3", "lesson": "B3L6", "full_code": "B3L6"}, "親切": {"level": "B3", "lesson": "B3L6", "full_code": "B3L6"}, "相處": {"level": "B3", "lesson": "B3L6", "full_code": "B3L6"}, "滿意": {"level": "B3", "lesson": "B3L6", "full_code": "B3L6"}, "環境": {"level": "B3", "lesson": "B3L6", "full_code": "B3L6"}, "認真": {"level": "B3", "lesson": "B3L6", "full_code": "B3L6"}, "互相": {"level": "B3", "lesson": "B3L6", "full_code": "B3L6"}, "得到": {"level": "B3", "lesson": "B3L6", "full_code": "B3L6"}, "相信": {"level": "B3", "lesson": "B3L6", "full_code": "B3L6"}, "好處": {"level": "B3", "lesson": "B3L6", "full_code": "B3L6"}, "告訴": {"level": "B3", "lesson": "B3L6", "full_code": "B3L6"}, "照顧": {"level": "B3", "lesson": "B3L6", "full_code": "B3L6"}, "放心": {"level": "B3", "lesson": "B3L6", "full_code": "B3L6"}, "沒做完": {"level": "B3", "lesson": "B3L6", "full_code": "B3L6"}, "聽不懂": {"level": "B3", "lesson": "B3L6", "full_code": "B3L6"}, "看不懂": {"level": "B3", "lesson": "B3L6", "full_code": "B3L6"}, "有的": {"level": "B3", "lesson": "B3L6", "full_code": "B3L6"}, "好好地": {"level": "B3", "lesson": "B3L6", "full_code": "B3L6"}, "本": {"level": "B3", "lesson": "B3L6", "full_code": "B3L6"}, "慢": {"level": "B3", "lesson": "B3L6", "full_code": "B3L6"}, "出差": {"level": "B3", "lesson": "B3L7", "full_code": "B3L7"}, "順便": {"level": "B3", "lesson": "B3L7", "full_code": "B3L7"}, "親戚": {"level": "B3", "lesson": "B3L7", "full_code": "B3L7"}, "談": {"level": "B3", "lesson": "B3L7", "full_code": "B3L7"}, "順利": {"level": "B3", "lesson": "B3L7", "full_code": "B3L7"}, "老闆": {"level": "B3", "lesson": "B3L7", "full_code": "B3L7"}, "投資": {"level": "B3", "lesson": "B3L7", "full_code": "B3L7"}, "開": {"level": "B3", "lesson": "B3L7", "full_code": "B3L7"}, "句": {"level": "B3", "lesson": "B3L7", "full_code": "B3L7"}, "用": {"level": "B3", "lesson": "B3L7", "full_code": "B3L7"}, "溝通": {"level": "B3", "lesson": "B3L7", "full_code": "B3L7"}, "阿姨": {"level": "B3", "lesson": "B3L7", "full_code": "B3L7"}, "表妹": {"level": "B3", "lesson": "B3L7", "full_code": "B3L7"}, "火車": {"level": "B3", "lesson": "B3L7", "full_code": "B3L7"}, "才": {"level": "B3", "lesson": "B3L7", "full_code": "B3L7"}, "交通": {"level": "B3", "lesson": "B3L7", "full_code": "B3L7"}, "地鐵": {"level": "B3", "lesson": "B3L7", "full_code": "B3L7"}, "公車": {"level": "B3", "lesson": "B3L7", "full_code": "B3L7"}, "其他": {"level": "B3", "lesson": "B3L7", "full_code": "B3L7"}, "文化": {"level": "B3", "lesson": "B3L7", "full_code": "B3L7"}, "請教": {"level": "B3", "lesson": "B3L7", "full_code": "B3L7"}, "好玩": {"level": "B3", "lesson": "B3L7", "full_code": "B3L7"}, "沒看到": {"level": "B3", "lesson": "B3L7", "full_code": "B3L7"}, "談好了": {"level": "B3", "lesson": "B3L7", "full_code": "B3L7"}, "越來越": {"level": "B3", "lesson": "B3L7", "full_code": "B3L7"}, "歐洲": {"level": "B3", "lesson": "B3L7", "full_code": "B3L7"}, "德國": {"level": "B3", "lesson": "B3L7", "full_code": "B3L7"}, "德文": {"level": "B3", "lesson": "B3L7", "full_code": "B3L7"}, "錯": {"level": "B3", "lesson": "B3L8", "full_code": "B3L8"}, "被": {"level": "B3", "lesson": "B3L8", "full_code": "B3L8"}, "經理": {"level": "B3", "lesson": "B3L8", "full_code": "B3L8"}, "罵": {"level": "B3", "lesson": "B3L8", "full_code": "B3L8"}, "發生": {"level": "B3", "lesson": "B3L8", "full_code": "B3L8"}, "唉": {"level": "B3", "lesson": "B3L8", "full_code": "B3L8"}, "清楚": {"level": "B3", "lesson": "B3L8", "full_code": "B3L8"}, "合約": {"level": "B3", "lesson": "B3L8", "full_code": "B3L8"}, "價錢": {"level": "B3", "lesson": "B3L8", "full_code": "B3L8"}, "問題": {"level": "B3", "lesson": "B3L8", "full_code": "B3L8"}, "嚴重": {"level": "B3", "lesson": "B3L8", "full_code": "B3L8"}, "發現": {"level": "B3", "lesson": "B3L8", "full_code": "B3L8"}, "生氣": {"level": "B3", "lesson": "B3L8", "full_code": "B3L8"}, "頓": {"level": "B3", "lesson": "B3L8", "full_code": "B3L8"}, "感覺": {"level": "B3", "lesson": "B3L8", "full_code": "B3L8"}, "讓": {"level": "B3", "lesson": "B3L8", "full_code": "B3L8"}, "難過": {"level": "B3", "lesson": "B3L8", "full_code": "B3L8"}, "小心": {"level": "B3", "lesson": "B3L8", "full_code": "B3L8"}, "別": {"level": "B3", "lesson": "B3L8", "full_code": "B3L8"}, "翻譯": {"level": "B3", "lesson": "B3L8", "full_code": "B3L8"}, "份": {"level": "B3", "lesson": "B3L8", "full_code": "B3L8"}, "交": {"level": "B3", "lesson": "B3L8", "full_code": "B3L8"}, "存": {"level": "B3", "lesson": "B3L8", "full_code": "B3L8"}, "檔案": {"level": "B3", "lesson": "B3L8", "full_code": "B3L8"}, "檢查": {"level": "B3", "lesson": "B3L8", "full_code": "B3L8"}, "要不然": {"level": "B3", "lesson": "B3L8", "full_code": "B3L8"}, "做錯了": {"level": "B3", "lesson": "B3L8", "full_code": "B3L8"}, "看清楚": {"level": "B3", "lesson": "B3L8", "full_code": "B3L8"}, "有一次": {"level": "B3", "lesson": "B3L8", "full_code": "B3L8"}, "不見了": {"level": "B3", "lesson": "B3L8", "full_code": "B3L8"}, "書房": {"level": "B3", "lesson": "B3L9", "full_code": "B3L9"}, "下來": {"level": "B3", "lesson": "B3L9", "full_code": "B3L9"}, "整理": {"level": "B3", "lesson": "B3L9", "full_code": "B3L9"}, "上來": {"level": "B3", "lesson": "B3L9", "full_code": "B3L9"}, "打掃": {"level": "B3", "lesson": "B3L9", "full_code": "B3L9"}, "割草": {"level": "B3", "lesson": "B3L9", "full_code": "B3L9"}, "畫": {"level": "B3", "lesson": "B3L9", "full_code": "B3L9"}, "拿": {"level": "B3", "lesson": "B3L9", "full_code": "B3L9"}, "擦": {"level": "B3", "lesson": "B3L9", "full_code": "B3L9"}, "院子": {"level": "B3", "lesson": "B3L9", "full_code": "B3L9"}, "烤肉": {"level": "B3", "lesson": "B3L9", "full_code": "B3L9"}, "把": {"level": "B3", "lesson": "B3L9", "full_code": "B3L9"}, "出去": {"level": "B3", "lesson": "B3L9", "full_code": "B3L9"}, "無聊": {"level": "B3", "lesson": "B3L9", "full_code": "B3L9"}, "山": {"level": "B3", "lesson": "B3L9", "full_code": "B3L9"}, "爬": {"level": "B3", "lesson": "B3L9", "full_code": "B3L9"}, "上去": {"level": "B3", "lesson": "B3L9", "full_code": "B3L9"}, "大概": {"level": "B3", "lesson": "B3L9", "full_code": "B3L9"}, "棒球": {"level": "B3", "lesson": "B3L9", "full_code": "B3L9"}, "比賽": {"level": "B3", "lesson": "B3L9", "full_code": "B3L9"}, "下山": {"level": "B3", "lesson": "B3L9", "full_code": "B3L9"}, "安排": {"level": "B3", "lesson": "B3L9", "full_code": "B3L9"}, "拿下來": {"level": "B3", "lesson": "B3L9", "full_code": "B3L9"}, "拿出去": {"level": "B3", "lesson": "B3L9", "full_code": "B3L9"}, "爬上去": {"level": "B3", "lesson": "B3L9", "full_code": "B3L9"}, "走下來": {"level": "B3", "lesson": "B3L9", "full_code": "B3L9"}, "紐約": {"level": "B3", "lesson": "B3L9", "full_code": "B3L9"}, "垃圾": {"level": "B3", "lesson": "B3L9", "full_code": "B3L9"}, "桌子": {"level": "B3", "lesson": "B3L9", "full_code": "B3L9"}, "椅子": {"level": "B3", "lesson": "B3L9", "full_code": "B3L9"}, "結束": {"level": "B3", "lesson": "B3L10", "full_code": "B3L10"}, "最後": {"level": "B3", "lesson": "B3L10", "full_code": "B3L10"}, "考試": {"level": "B3", "lesson": "B3L10", "full_code": "B3L10"}, "考卷": {"level": "B3", "lesson": "B3L10", "full_code": "B3L10"}, "仔細": {"level": "B3", "lesson": "B3L10", "full_code": "B3L10"}, "緊張": {"level": "B3", "lesson": "B3L10", "full_code": "B3L10"}, "用功": {"level": "B3", "lesson": "B3L10", "full_code": "B3L10"}, "聽力": {"level": "B3", "lesson": "B3L10", "full_code": "B3L10"}, "能力": {"level": "B3", "lesson": "B3L10", "full_code": "B3L10"}, "進步": {"level": "B3", "lesson": "B3L10", "full_code": "B3L10"}, "漢字": {"level": "B3", "lesson": "B3L10", "full_code": "B3L10"}, "流利": {"level": "B3", "lesson": "B3L10", "full_code": "B3L10"}, "更": {"level": "B3", "lesson": "B3L10", "full_code": "B3L10"}, "句子": {"level": "B3", "lesson": "B3L10", "full_code": "B3L10"}, "作業": {"level": "B3", "lesson": "B3L10", "full_code": "B3L10"}, "聲調": {"level": "B3", "lesson": "B3L10", "full_code": "B3L10"}, "正確": {"level": "B3", "lesson": "B3L10", "full_code": "B3L10"}, "成績": {"level": "B3", "lesson": "B3L10", "full_code": "B3L10"}, "學習": {"level": "B3", "lesson": "B3L10", "full_code": "B3L10"}, "不但": {"level": "B3", "lesson": "B3L10", "full_code": "B3L10"}, "而且": {"level": "B3", "lesson": "B3L10", "full_code": "B3L10"}, "努力": {"level": "B3", "lesson": "B3L10", "full_code": "B3L10"}, "同意": {"level": "B3", "lesson": "B3L10", "full_code": "B3L10"}, "想法": {"level": "B3", "lesson": "B3L10", "full_code": "B3L10"}, "主管": {"level": "B3", "lesson": "B3L10", "full_code": "B3L10"}, "適合": {"level": "B3", "lesson": "B3L10", "full_code": "B3L10"}, "小吃": {"level": "B3", "lesson": "B3L10", "full_code": "B3L10"}, "友善": {"level": "B3", "lesson": "B3L10", "full_code": "B3L10"}, "沒錯": {"level": "B3", "lesson": "B3L10", "full_code": "B3L10"}, "外國人": {"level": "B3", "lesson": "B3L10", "full_code": "B3L10"}, "放": {"level": "B3", "lesson": "B3L10", "full_code": "B3L10"}, "午安": {"level": "B4", "lesson": "B4L1", "full_code": "B4L1"}, "遲到": {"level": "B4", "lesson": "B4L1", "full_code": "B4L1"}, "事情": {"level": "B4", "lesson": "B4L1", "full_code": "B4L1"}, "消息": {"level": "B4", "lesson": "B4L1", "full_code": "B4L1"}, "終於": {"level": "B4", "lesson": "B4L1", "full_code": "B4L1"}, "興奮": {"level": "B4", "lesson": "B4L1", "full_code": "B4L1"}, "生活": {"level": "B4", "lesson": "B4L1", "full_code": "B4L1"}, "機場": {"level": "B4", "lesson": "B4L1", "full_code": "B4L1"}, "接": {"level": "B4", "lesson": "B4L1", "full_code": "B4L1"}, "擔心": {"level": "B4", "lesson": "B4L1", "full_code": "B4L1"}, "迷路": {"level": "B4", "lesson": "B4L1", "full_code": "B4L1"}, "半年": {"level": "B4", "lesson": "B4L1", "full_code": "B4L1"}, "留": {"level": "B4", "lesson": "B4L1", "full_code": "B4L1"}, "除了": {"level": "B4", "lesson": "B4L1", "full_code": "B4L1"}, "試試看": {"level": "B4", "lesson": "B4L1", "full_code": "B4L1"}, "像": {"level": "B4", "lesson": "B4L1", "full_code": "B4L1"}, "打聽": {"level": "B4", "lesson": "B4L1", "full_code": "B4L1"}, "課": {"level": "B4", "lesson": "B4L1", "full_code": "B4L1"}, "替": {"level": "B4", "lesson": "B4L1", "full_code": "B4L1"}, "留下": {"level": "B4", "lesson": "B4L1", "full_code": "B4L1"}, "美好": {"level": "B4", "lesson": "B4L1", "full_code": "B4L1"}, "印象": {"level": "B4", "lesson": "B4L1", "full_code": "B4L1"}, "對不起": {"level": "B4", "lesson": "B4L1", "full_code": "B4L1"}, "沒關係": {"level": "B4", "lesson": "B4L1", "full_code": "B4L1"}, "這麼": {"level": "B4", "lesson": "B4L2", "full_code": "B4L2"}, "所有": {"level": "B4", "lesson": "B4L2", "full_code": "B4L2"}, "行李": {"level": "B4", "lesson": "B4L2", "full_code": "B4L2"}, "推車": {"level": "B4", "lesson": "B4L2", "full_code": "B4L2"}, "重": {"level": "B4", "lesson": "B4L2", "full_code": "B4L2"}, "推": {"level": "B4", "lesson": "B4L2", "full_code": "B4L2"}, "時差": {"level": "B4", "lesson": "B4L2", "full_code": "B4L2"}, "餓": {"level": "B4", "lesson": "B4L2", "full_code": "B4L2"}, "飽": {"level": "B4", "lesson": "B4L2", "full_code": "B4L2"}, "渴": {"level": "B4", "lesson": "B4L2", "full_code": "B4L2"}, "臺幣": {"level": "B4", "lesson": "B4L2", "full_code": "B4L2"}, "往": {"level": "B4", "lesson": "B4L2", "full_code": "B4L2"}, "轉": {"level": "B4", "lesson": "B4L2", "full_code": "B4L2"}, "出口": {"level": "B4", "lesson": "B4L2", "full_code": "B4L2"}, "停車場": {"level": "B4", "lesson": "B4L2", "full_code": "B4L2"}, "北部": {"level": "B4", "lesson": "B4L2", "full_code": "B4L2"}, "塞車": {"level": "B4", "lesson": "B4L2", "full_code": "B4L2"}, "左右": {"level": "B4", "lesson": "B4L2", "full_code": "B4L2"}, "巴士": {"level": "B4", "lesson": "B4L2", "full_code": "B4L2"}, "捷運": {"level": "B4", "lesson": "B4L2", "full_code": "B4L2"}, "工具": {"level": "B4", "lesson": "B4L2", "full_code": "B4L2"}, "幫": {"level": "B4", "lesson": "B4L2", "full_code": "B4L2"}, "訂": {"level": "B4", "lesson": "B4L2", "full_code": "B4L2"}, "省": {"level": "B4", "lesson": "B4L2", "full_code": "B4L2"}, "細心": {"level": "B4", "lesson": "B4L2", "full_code": "B4L2"}, "接待": {"level": "B4", "lesson": "B4L2", "full_code": "B4L2"}, "不好意思": {"level": "B4", "lesson": "B4L2", "full_code": "B4L2"}, "不得了": {"level": "B4", "lesson": "B4L2", "full_code": "B4L2"}, "換錢": {"level": "B4", "lesson": "B4L2", "full_code": "B4L2"}, "右轉": {"level": "B4", "lesson": "B4L2", "full_code": "B4L2"}, "開過來": {"level": "B4", "lesson": "B4L2", "full_code": "B4L2"}, "沒想到": {"level": "B4", "lesson": "B4L2", "full_code": "B4L2"}, "公寓": {"level": "B4", "lesson": "B4L3", "full_code": "B4L3"}, "棟": {"level": "B4", "lesson": "B4L3", "full_code": "B4L3"}, "大樓": {"level": "B4", "lesson": "B4L3", "full_code": "B4L3"}, "舊": {"level": "B4", "lesson": "B4L3", "full_code": "B4L3"}, "乾淨": {"level": "B4", "lesson": "B4L3", "full_code": "B4L3"}, "剛好": {"level": "B4", "lesson": "B4L3", "full_code": "B4L3"}, "電梯": {"level": "B4", "lesson": "B4L3", "full_code": "B4L3"}, "壞": {"level": "B4", "lesson": "B4L3", "full_code": "B4L3"}, "樓梯": {"level": "B4", "lesson": "B4L3", "full_code": "B4L3"}, "哈": {"level": "B4", "lesson": "B4L3", "full_code": "B4L3"}, "巷子": {"level": "B4", "lesson": "B4L3", "full_code": "B4L3"}, "安靜": {"level": "B4", "lesson": "B4L3", "full_code": "B4L3"}, "另外": {"level": "B4", "lesson": "B4L3", "full_code": "B4L3"}, "馬路": {"level": "B4", "lesson": "B4L3", "full_code": "B4L3"}, "巷子口": {"level": "B4", "lesson": "B4L3", "full_code": "B4L3"}, "步": {"level": "B4", "lesson": "B4L3", "full_code": "B4L3"}, "便利商店": {"level": "B4", "lesson": "B4L3", "full_code": "B4L3"}, "超市": {"level": "B4", "lesson": "B4L3", "full_code": "B4L3"}, "房租": {"level": "B4", "lesson": "B4L3", "full_code": "B4L3"}, "家具": {"level": "B4", "lesson": "B4L3", "full_code": "B4L3"}, "再加上": {"level": "B4", "lesson": "B4L3", "full_code": "B4L3"}, "冰箱": {"level": "B4", "lesson": "B4L3", "full_code": "B4L3"}, "租金": {"level": "B4", "lesson": "B4L3", "full_code": "B4L3"}, "萬": {"level": "B4", "lesson": "B4L3", "full_code": "B4L3"}, "千": {"level": "B4", "lesson": "B4L3", "full_code": "B4L3"}, "包括": {"level": "B4", "lesson": "B4L3", "full_code": "B4L3"}, "水費": {"level": "B4", "lesson": "B4L3", "full_code": "B4L3"}, "電費": {"level": "B4", "lesson": "B4L3", "full_code": "B4L3"}, "房東": {"level": "B4", "lesson": "B4L3", "full_code": "B4L3"}, "裝": {"level": "B4", "lesson": "B4L3", "full_code": "B4L3"}, "網路費": {"level": "B4", "lesson": "B4L3", "full_code": "B4L3"}, "關心": {"level": "B4", "lesson": "B4L3", "full_code": "B4L3"}, "壞了": {"level": "B4", "lesson": "B4L3", "full_code": "B4L3"}, "不算": {"level": "B4", "lesson": "B4L3", "full_code": "B4L3"}, "捷運站": {"level": "B4", "lesson": "B4L3", "full_code": "B4L3"}, "豆漿": {"level": "B4", "lesson": "B4L4", "full_code": "B4L4"}, "蛋餅": {"level": "B4", "lesson": "B4L4", "full_code": "B4L4"}, "午餐": {"level": "B4", "lesson": "B4L4", "full_code": "B4L4"}, "夠": {"level": "B4", "lesson": "B4L4", "full_code": "B4L4"}, "雞腿": {"level": "B4", "lesson": "B4L4", "full_code": "B4L4"}, "便當": {"level": "B4", "lesson": "B4L4", "full_code": "B4L4"}, "豐富": {"level": "B4", "lesson": "B4L4", "full_code": "B4L4"}, "改天": {"level": "B4", "lesson": "B4L4", "full_code": "B4L4"}, "計程車": {"level": "B4", "lesson": "B4L4", "full_code": "B4L4"}, "路線": {"level": "B4", "lesson": "B4L4", "full_code": "B4L4"}, "站": {"level": "B4", "lesson": "B4L4", "full_code": "B4L4"}, "不必": {"level": "B4", "lesson": "B4L4", "full_code": "B4L4"}, "班次": {"level": "B4", "lesson": "B4L4", "full_code": "B4L4"}, "車票": {"level": "B4", "lesson": "B4L4", "full_code": "B4L4"}, "認為": {"level": "B4", "lesson": "B4L4", "full_code": "B4L4"}, "騎": {"level": "B4", "lesson": "B4L4", "full_code": "B4L4"}, "自行車": {"level": "B4", "lesson": "B4L4", "full_code": "B4L4"}, "黃色": {"level": "B4", "lesson": "B4L4", "full_code": "B4L4"}, "難怪": {"level": "B4", "lesson": "B4L4", "full_code": "B4L4"}, "奇怪": {"level": "B4", "lesson": "B4L4", "full_code": "B4L4"}, "悠遊卡": {"level": "B4", "lesson": "B4L4", "full_code": "B4L4"}, "汽車": {"level": "B4", "lesson": "B4L4", "full_code": "B4L4"}, "摩托車": {"level": "B4", "lesson": "B4L4", "full_code": "B4L4"}, "危險": {"level": "B4", "lesson": "B4L4", "full_code": "B4L4"}, "完全": {"level": "B4", "lesson": "B4L4", "full_code": "B4L4"}, "普遍": {"level": "B4", "lesson": "B4L4", "full_code": "B4L4"}, "為了": {"level": "B4", "lesson": "B4L4", "full_code": "B4L4"}, "轉車": {"level": "B4", "lesson": "B4L4", "full_code": "B4L4"}, "綠線": {"level": "B4", "lesson": "B4L4", "full_code": "B4L4"}, "受歡迎": {"level": "B4", "lesson": "B4L4", "full_code": "B4L4"}, "大部分": {"level": "B4", "lesson": "B4L4", "full_code": "B4L4"}, "腳踏車": {"level": "B4", "lesson": "B4L4", "full_code": "B4L4"}, "機車": {"level": "B4", "lesson": "B4L4", "full_code": "B4L4"}, "夜市": {"level": "B4", "lesson": "B4L5", "full_code": "B4L5"}, "提到": {"level": "B4", "lesson": "B4L5", "full_code": "B4L5"}, "準時": {"level": "B4", "lesson": "B4L5", "full_code": "B4L5"}, "攤販": {"level": "B4", "lesson": "B4L5", "full_code": "B4L5"}, "休閒": {"level": "B4", "lesson": "B4L5", "full_code": "B4L5"}, "吸引": {"level": "B4", "lesson": "B4L5", "full_code": "B4L5"}, "日用品": {"level": "B4", "lesson": "B4L5", "full_code": "B4L5"}, "消夜": {"level": "B4", "lesson": "B4L5", "full_code": "B4L5"}, "不管": {"level": "B4", "lesson": "B4L5", "full_code": "B4L5"}, "雞排": {"level": "B4", "lesson": "B4L5", "full_code": "B4L5"}, "臉": {"level": "B4", "lesson": "B4L5", "full_code": "B4L5"}, "酥": {"level": "B4", "lesson": "B4L5", "full_code": "B4L5"}, "脆": {"level": "B4", "lesson": "B4L5", "full_code": "B4L5"}, "咦": {"level": "B4", "lesson": "B4L5", "full_code": "B4L5"}, "聞到": {"level": "B4", "lesson": "B4L5", "full_code": "B4L5"}, "臭豆腐": {"level": "B4", "lesson": "B4L5", "full_code": "B4L5"}, "臭": {"level": "B4", "lesson": "B4L5", "full_code": "B4L5"}, "敢": {"level": "B4", "lesson": "B4L5", "full_code": "B4L5"}, "嚐": {"level": "B4", "lesson": "B4L5", "full_code": "B4L5"}, "木瓜牛奶": {"level": "B4", "lesson": "B4L5", "full_code": "B4L5"}, "它": {"level": "B4", "lesson": "B4L5", "full_code": "B4L5"}, "珍珠奶茶": {"level": "B4", "lesson": "B4L5", "full_code": "B4L5"}, "幾乎": {"level": "B4", "lesson": "B4L5", "full_code": "B4L5"}, "各式各樣": {"level": "B4", "lesson": "B4L5", "full_code": "B4L5"}, "中山站": {"level": "B4", "lesson": "B4L5", "full_code": "B4L5"}, "特色": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "首先": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "建築": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "中式": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "日式": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "西式": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "歷史": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "關係": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "傳統": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "現代": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "觀光客": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "高": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "層": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "燈光": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "變": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "值得": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "參觀": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "博物館": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "寺廟": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "古物": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "欣賞": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "宗教": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "信仰": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "現象": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "總是": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "排隊": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "著": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "外帶": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "美食": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "安全": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "半夜": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "亂": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "居住": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "台北101大樓": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "五顏六色": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "飲料店": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "比起來": {"level": "B4", "lesson": "B4L6", "full_code": "B4L6"}, "本來": {"level": "B4", "lesson": "B4L7", "full_code": "B4L7"}, "男朋友": {"level": "B4", "lesson": "B4L7", "full_code": "B4L7"}, "迷": {"level": "B4", "lesson": "B4L7", "full_code": "B4L7"}, "只要": {"level": "B4", "lesson": "B4L7", "full_code": "B4L7"}, "後來": {"level": "B4", "lesson": "B4L7", "full_code": "B4L7"}, "美式足球": {"level": "B4", "lesson": "B4L7", "full_code": "B4L7"}, "足球": {"level": "B4", "lesson": "B4L7", "full_code": "B4L7"}, "籃球": {"level": "B4", "lesson": "B4L7", "full_code": "B4L7"}, "經過": {"level": "B4", "lesson": "B4L7", "full_code": "B4L7"}, "運動場": {"level": "B4", "lesson": "B4L7", "full_code": "B4L7"}, "聽見": {"level": "B4", "lesson": "B4L7", "full_code": "B4L7"}, "喊": {"level": "B4", "lesson": "B4L7", "full_code": "B4L7"}, "加油": {"level": "B4", "lesson": "B4L7", "full_code": "B4L7"}, "過癮": {"level": "B4", "lesson": "B4L7", "full_code": "B4L7"}, "球隊": {"level": "B4", "lesson": "B4L7", "full_code": "B4L7"}, "贏": {"level": "B4", "lesson": "B4L7", "full_code": "B4L7"}, "輸": {"level": "B4", "lesson": "B4L7", "full_code": "B4L7"}, "球賽": {"level": "B4", "lesson": "B4L7", "full_code": "B4L7"}, "酒吧": {"level": "B4", "lesson": "B4L7", "full_code": "B4L7"}, "暫時": {"level": "B4", "lesson": "B4L7", "full_code": "B4L7"}, "忘記": {"level": "B4", "lesson": "B4L7", "full_code": "B4L7"}, "KTV": {"level": "B4", "lesson": "B4L7", "full_code": "B4L7"}, "流行": {"level": "B4", "lesson": "B4L7", "full_code": "B4L7"}, "歌曲": {"level": "B4", "lesson": "B4L7", "full_code": "B4L7"}, "享受": {"level": "B4", "lesson": "B4L7", "full_code": "B4L7"}, "可惜": {"level": "B4", "lesson": "B4L7", "full_code": "B4L7"}, "從來沒": {"level": "B4", "lesson": "B4L7", "full_code": "B4L7"}, "棒球迷": {"level": "B4", "lesson": "B4L7", "full_code": "B4L7"}, "世界上": {"level": "B4", "lesson": "B4L7", "full_code": "B4L7"}, "前幾天": {"level": "B4", "lesson": "B4L7", "full_code": "B4L7"}, "大聲": {"level": "B4", "lesson": "B4L7", "full_code": "B4L7"}, "怎麼這麼": {"level": "B4", "lesson": "B4L7", "full_code": "B4L7"}, "典禮": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "收到": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "喜帖": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "紅包": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "數字": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "包": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "雙數": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "幸運": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "習俗": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "古代": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "複雜": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "詳細": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "禮服": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "家庭": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "重視": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "時代": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "簡單": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "尤其": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "在乎": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "穿上": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "新娘": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "新郎": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "帥": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "連": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "認": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "隨便": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "打扮": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "正式": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "雙方": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "敬酒": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "主人": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "表示": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "感謝": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "客人": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "祝福": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "喝喜酒": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "百年好合": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "早生貴子": {"level": "B4", "lesson": "B4L8", "full_code": "B4L8"}, "原住民": {"level": "B4", "lesson": "B4L9", "full_code": "B4L9"}, "中秋節": {"level": "B4", "lesson": "B4L9", "full_code": "B4L9"}, "美麗": {"level": "B4", "lesson": "B4L9", "full_code": "B4L9"}, "海岸": {"level": "B4", "lesson": "B4L9", "full_code": "B4L9"}, "族群": {"level": "B4", "lesson": "B4L9", "full_code": "B4L9"}, "差別": {"level": "B4", "lesson": "B4L9", "full_code": "B4L9"}, "語言": {"level": "B4", "lesson": "B4L9", "full_code": "B4L9"}, "風俗": {"level": "B4", "lesson": "B4L9", "full_code": "B4L9"}, "選擇": {"level": "B4", "lesson": "B4L9", "full_code": "B4L9"}, "展覽": {"level": "B4", "lesson": "B4L9", "full_code": "B4L9"}, "手工藝": {"level": "B4", "lesson": "B4L9", "full_code": "B4L9"}, "收穫": {"level": "B4", "lesson": "B4L9", "full_code": "B4L9"}, "趟": {"level": "B4", "lesson": "B4L9", "full_code": "B4L9"}, "環島": {"level": "B4", "lesson": "B4L9", "full_code": "B4L9"}, "景點": {"level": "B4", "lesson": "B4L9", "full_code": "B4L9"}, "部落": {"level": "B4", "lesson": "B4L9", "full_code": "B4L9"}, "祭典": {"level": "B4", "lesson": "B4L9", "full_code": "B4L9"}, "島": {"level": "B4", "lesson": "B4L9", "full_code": "B4L9"}, "影片": {"level": "B4", "lesson": "B4L9", "full_code": "B4L9"}, "東邊": {"level": "B4", "lesson": "B4L9", "full_code": "B4L9"}, "海洋": {"level": "B4", "lesson": "B4L9", "full_code": "B4L9"}, "舞蹈": {"level": "B4", "lesson": "B4L9", "full_code": "B4L9"}, "太平洋": {"level": "B4", "lesson": "B4L9", "full_code": "B4L9"}, "阿美族": {"level": "B4", "lesson": "B4L9", "full_code": "B4L9"}, "花蓮": {"level": "B4", "lesson": "B4L9", "full_code": "B4L9"}, "台東": {"level": "B4", "lesson": "B4L9", "full_code": "B4L9"}, "屏東": {"level": "B4", "lesson": "B4L9", "full_code": "B4L9"}, "台灣原住民族文化園區": {"level": "B4", "lesson": "B4L9", "full_code": "B4L9"}, "阿里山": {"level": "B4", "lesson": "B4L9", "full_code": "B4L9"}, "日月潭": {"level": "B4", "lesson": "B4L9", "full_code": "B4L9"}, "墾丁": {"level": "B4", "lesson": "B4L9", "full_code": "B4L9"}, "蘭嶼": {"level": "B4", "lesson": "B4L9", "full_code": "B4L9"}, "一轉眼": {"level": "B4", "lesson": "B4L10", "full_code": "B4L10"}, "感受": {"level": "B4", "lesson": "B4L10", "full_code": "B4L10"}, "熱情": {"level": "B4", "lesson": "B4L10", "full_code": "B4L10"}, "原因": {"level": "B4", "lesson": "B4L10", "full_code": "B4L10"}, "現代化": {"level": "B4", "lesson": "B4L10", "full_code": "B4L10"}, "國際化": {"level": "B4", "lesson": "B4L10", "full_code": "B4L10"}, "營業": {"level": "B4", "lesson": "B4L10", "full_code": "B4L10"}, "食物": {"level": "B4", "lesson": "B4L10", "full_code": "B4L10"}, "深刻": {"level": "B4", "lesson": "B4L10", "full_code": "B4L10"}, "利用": {"level": "B4", "lesson": "B4L10", "full_code": "B4L10"}, "嘗試": {"level": "B4", "lesson": "B4L10", "full_code": "B4L10"}, "許多": {"level": "B4", "lesson": "B4L10", "full_code": "B4L10"}, "人生": {"level": "B4", "lesson": "B4L10", "full_code": "B4L10"}, "難得": {"level": "B4", "lesson": "B4L10", "full_code": "B4L10"}, "帶來": {"level": "B4", "lesson": "B4L10", "full_code": "B4L10"}, "回憶": {"level": "B4", "lesson": "B4L10", "full_code": "B4L10"}, "紀念品": {"level": "B4", "lesson": "B4L10", "full_code": "B4L10"}, "道地": {"level": "B4", "lesson": "B4L10", "full_code": "B4L10"}, "鳳梨酥": {"level": "B4", "lesson": "B4L10", "full_code": "B4L10"}, "原來": {"level": "B4", "lesson": "B4L10", "full_code": "B4L10"}, "行李箱": {"level": "B4", "lesson": "B4L10", "full_code": "B4L10"}, "恐怕": {"level": "B4", "lesson": "B4L10", "full_code": "B4L10"}, "最好": {"level": "B4", "lesson": "B4L10", "full_code": "B4L10"}, "段": {"level": "B4", "lesson": "B4L10", "full_code": "B4L10"}, "道理": {"level": "B4", "lesson": "B4L10", "full_code": "B4L10"}, "別人": {"level": "B4", "lesson": "B4L10", "full_code": "B4L10"}, "當初": {"level": "B4", "lesson": "B4L10", "full_code": "B4L10"}, "意外": {"level": "B4", "lesson": "B4L10", "full_code": "B4L10"}, "比方說": {"level": "B4", "lesson": "B4L10", "full_code": "B4L10"}, "一般來說": {"level": "B4", "lesson": "B4L10", "full_code": "B4L10"}, "類型": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "無論": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "房屋": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "主要": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "需求": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "篇": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "文章": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "戶": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "由於": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "屋齡": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "設備": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "預算": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "此外": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "一般": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "生活機能": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "良好": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "地區": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "通常": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "住戶": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "處理": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "停車位": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "甚至": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "大約": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "集中": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "管理員": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "考慮": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "超過": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "系統": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "健身房": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "管理": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "警衛": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "門禁卡": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "樓層": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "管理費": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "獨立": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "車庫": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "空間": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "郊區": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "中等": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "以上": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "根據": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "華廈": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "透天厝": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "獨棟": {"level": "B5", "lesson": "B5L1", "full_code": "B5L1"}, "改變    ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "公共    ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "隨著    ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "社會    ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "方式    ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "住宅    ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "強調    ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "三代同堂": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "形狀    ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "面    ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "中間  ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "廣場   ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "收穫    ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "曬      ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "稻穀": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "大人    ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "家事    ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "蓋    ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "木造    ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "材料    ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "防止": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "潮濕    ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "調節    ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "溫度  ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "都市化  ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "地點    ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "靠近": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "商業區  ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "單身    ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "功能    ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "開放式  ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "飯廳 ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "廟口": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "建立    ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "情感    ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "出現": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "圖書館": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "社區中心": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "近年來 ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "技術    ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "融入    ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "智慧": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "概念": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "控制    ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "電器    ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "開關    ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "裝置    ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "保護    ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "反映    ": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "三合院": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "日治時期": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "綠建築": {"level": "B5", "lesson": "B5L2", "full_code": "B5L2"}, "鐵道": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "之": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "受影響": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "自在": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "本島": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "連接": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "完整": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "鐵路網": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "旅客": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "支線": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "古意": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "新奇": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "放天燈": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "目的": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "運送": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "煤": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "價值": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "瀑布": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "美景": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "鎮": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "氣氛": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "隨著": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "窗": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "滿載而歸": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "建造": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "水庫": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "發電": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "機器": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "隧道": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "資源": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "成為": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "有限": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "完成": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "停留": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "路段": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "樂趣": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "種類": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "記憶": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "不僅": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "當地": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "社會": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "緊密": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "因此": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "永遠": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "魅力": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "失望": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "平溪": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "臺鐵": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "客家庄": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "新竹": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "內灣": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "彰化": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "南投": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "集集": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "環島之星": {"level": "B5", "lesson": "B5L3", "full_code": "B5L3"}, "單車": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "王國": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "擁有": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "知名": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "多樣": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "地理": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "騎士": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "車道": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "專用道": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "親子": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "旅遊": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "鄉村": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "鐵馬": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "公里": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "寬廣": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "壯觀": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "熱門": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "明亮": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "涼快": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "穿過": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "古蹟": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "自然": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "景色": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "整": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "河岸": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "全球": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "校外教學": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "地點": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "出發": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "生態": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "到達": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "終點": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "公布": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "湖": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "名單": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "沿著": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "迷人": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "公尺": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "明信片": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "繞": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "圈": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "當作": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "捷安特": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "美利達": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "關山": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "臺中": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "后豐": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "花樑鋼橋": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "大甲溪": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "淡水河": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "迪化街": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "臺北孔廟": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "紅樹林自然保留區": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "水筆仔林區": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "臺南": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "臺灣歷史博物館": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "安平古堡": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "億載金城": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "奇美博物館": {"level": "B5", "lesson": "B5L4", "full_code": "B5L4"}, "具": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "代表性": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "信徒": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "遊客": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "民間": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "力量": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "意義": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "男女老少": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "地位": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "達成": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "目標": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "慶祝": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "農曆": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "舉行": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "放鞭炮": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "民眾": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "保佑": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "人情味": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "安慰": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "人心": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "作用": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "祈求": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "虔誠": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "跪": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "鑽": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "體驗": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "改變": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "創新": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "主辦": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "設計": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "下載": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "直播": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "周邊": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "鑰匙圈": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "象徵": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "促進": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "經濟": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "增進": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "與": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "感情": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "媽祖遶境": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "探索頻道": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "元宵節": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "大甲": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "鎮瀾宮": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "擲筊": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "起駕": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "雲林": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "嘉義": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "新港": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "奉天宮": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "鑾轎": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "應用程式": {"level": "B5", "lesson": "B5L5", "full_code": "B5L5"}, "天地鬼神": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "表達": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "尊敬": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "以及": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "例如": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "表現": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "包含": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "祖先": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "代": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "傳下去": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "以下": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "規模": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "人口": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "盛大": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "日期": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "進行": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "賽跑": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "拔河": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "射箭": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "凝聚力": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "祖靈": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "日常": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "運氣": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "出遠門": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "祭祀": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "~季": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "稻米": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "播種": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "農作物": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "過世": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "儀式": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "家長": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "沾": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "碰": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "唯一": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "以外": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "明顯": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "特質": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "階段": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "曬乾 ": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "收藏": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "前後": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "享用": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "延續": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "保育": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "觀念": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "豐年祭": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "賽夏族": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "祖靈祭": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "布農族": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "射耳祭": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "排灣族": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "五年祭": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "雅美族(達悟族)": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "飛魚祭": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "祭匙": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "招魚祭": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "收藏祭": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "終食祭": {"level": "B5", "lesson": "B5L6", "full_code": "B5L6"}, "品嘗": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "滋味": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "驚喜": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "歡樂": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "形成": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "來自": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "深厚": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "世紀": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "大量": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "移民": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "全球化": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "接觸": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "食材": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "應用": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "變化": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "烹飪": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "產生": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "融合": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "建立": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "基礎": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "古今中外": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "透過": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "方式": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "家常菜": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "精緻": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "料理": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "其中": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "玩樂": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "購物": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "攤子": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "時光": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "幸福感": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "一點一滴": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "固定": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "不斷": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "期待": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "獨特": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "連結": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "情感": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "閩南": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "客家": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "四川": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "江浙": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "荷蘭人": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "日本人": {"level": "B5", "lesson": "B5L7", "full_code": "B5L7"}, "節慶": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "團聚": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "過年": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "年菜": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "大多": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "吉祥": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "同音字": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "道": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "美味": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "具有": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "接下來": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "薄": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "餅": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "季節": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "蔬菜": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "萬物": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "生長": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "糯米": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "豬肉": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "蒸": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "煮": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "保存": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "掛": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "灑": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "除蟲": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "早期": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "衛生": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "逐漸": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "涼爽": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "圓": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "月亮": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "缺少": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "詩意": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "詩人": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "詩詞": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "作品": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "背誦": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "傳承": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "美感": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "內在": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "對話": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "尊重": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "春節": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "清明節": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "端午節": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "除夕": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "年夜飯": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "年年有餘": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "年糕": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "年年高升": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "掃墓祭祖": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "潤餅": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "粽子": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "竹葉": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "菖蒲": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "艾草": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "雄黃粉": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "賞月": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "月餅": {"level": "B5", "lesson": "B5L8", "full_code": "B5L8"}, "工藝": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "陶瓷": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "~~之都": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "~初": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "家族": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "黏土": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "製作": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "陶器": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "工業": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "引進": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "提高": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "年代": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "黃金時期": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "藝術": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "花瓶": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "磁磚": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "衛浴": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "外銷": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "低價": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "進口": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "人工": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "成本": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "產業": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "沒落": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "工廠": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "關閉": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "成立": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "改造": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "舉辦": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "五花八門": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "結合": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "轉變": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "風格": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "文創": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "重新": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "植物": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "染布": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "原料": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "居民": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "家鄉": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "繁榮": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "天然": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "近年來": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "發起": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "取代": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "在地文化": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "新北市": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "鶯歌": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "三峽": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "福建泉州": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "吳": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "DIY": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "藍染": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "福建安溪": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "馬藍(大菁)": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "化學染料": {"level": "B5", "lesson": "B5L9", "full_code": "B5L9"}, "林木": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "至今": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "雕刻": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "神像": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "供應": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "起飛": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "多元": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "主題": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "推動": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "建設": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "~~之鄉": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "並且": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "優秀": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "材質": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "腐爛": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "香氣": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "展現": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "精細": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "工法": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "販賣": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "項": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "由": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "遮陽": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "遮雨": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "必需品": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "慶典": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "圓滿": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "氣候": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "竹子": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "傘骨": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "傘面": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "棉紙": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "塗上": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "桐油": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "防水": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "圖案": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "勤勞": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "堅固": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "實用": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "減少": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "失傳": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "推廣": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "發揚光大": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "木雕": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "油紙傘": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "苗栗縣三義": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "樟木": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "高雄美濃": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "清朝": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "福建漳州": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "客家人": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "牡丹": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "龍鳳": {"level": "B5", "lesson": "B5L10", "full_code": "B5L10"}, "故事": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "鄉下": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "屋頂": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "瓦片": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "牆壁": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "磚頭": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "堆": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "排": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "空": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "十分": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "破舊": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "荒廢": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "大廳": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "寬敞": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "兩旁": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "破損": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "牆面": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "政府": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "修復": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "使用": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "木頭": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "藝術家": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "展示": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "閱讀": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "擺": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "盆栽": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "陽光": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "假日": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "拍照": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "活力": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "人們": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "流連忘返": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "例子": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "不見得": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "拆掉": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "思考": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "如何": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "外觀": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "結構": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "用來": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "再生": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "民宿": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "難忘": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}, "護龍": {"level": "B6", "lesson": "B6L1", "full_code": "B6L1"}};
+    let currentResults = null;
+    let allTokens = [];
+
+    // Helper: Simple text segmentation for Chinese
+    let segmenter;
+    try {
+        segmenter = new Intl.Segmenter('zh-TW', { granularity: 'word' });
+    } catch (e) {
+        console.warn("Intl.Segmenter not supported, falling back to simple regex.");
+    }
+
+    function loadExample() {
+        document.getElementById('inputText').value = "王先生覺得這件衣服很適合他，但是價格有點貴。他問店員有沒有打折，店員說如果是會員可以打九折。";
+    }
+
+    function clearText() {
+        document.getElementById('inputText').value = '';
+        document.getElementById('inputText').focus();
+    }
+
+    function switchTab(tabName) {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        const tab = Array.from(document.querySelectorAll('.tab')).find(t => t.innerText.includes('View') ? t.getAttribute('onclick').includes(tabName) : t.getAttribute('onclick').includes(tabName));
+        if(tab) tab.classList.add('active');
+        
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        document.getElementById(`tab-${tabName}`).classList.add('active');
+    }
+
+    function analyzeText() {
+        const text = document.getElementById('inputText').value.trim();
+        if (!text) return;
+
+        // Reset UI
+        document.getElementById('welcomeState').style.display = 'none';
+        document.getElementById('resultState').style.display = 'block';
+
+        // 1. Tokenize
+        let tokens = [];
+        if (segmenter) {
+            const segments = segmenter.segment(text);
+            for (const seg of segments) {
+               tokens.push({ term: seg.segment, isWordLike: seg.isWordLike });
+            }
+        } else {
+            tokens = text.split('').map(c => ({ term: c, isWordLike: /[一-龥]/.test(c) }));
+        }
+        allTokens = tokens; // Store for re-rendering text
+
+        // 2. Analyze
+        const results = {
+            'B1': [], 'B2': [], 'B3': [], 'B4': [], 'B5': [], 'B6': [], 'Unknown': [], 'Other': []
+        };
+        
+        const uniqueWords = new Set();
+        
+        tokens.forEach(token => {
+            const word = token.term;
+            // Filter logic
+            const isWord = token.isWordLike || /[一-龥a-zA-Z]/.test(word);
+            
+            if (isWord && !/^[\d\s\p{P}]+$/u.test(word)) {
+                let info = vocabDb[word];
+                let level = 'Unknown';
+                
+                if (info) {
+                    level = info.level;
+                } else {
+                    // Treat as Unknown
+                }
+                
+                if (!uniqueWords.has(word)) {
+                    if (!results[level]) results[level] = [];
+                    results[level].push({ word, ...(info || { level:'Unknown', lesson:'' }) });
+                    uniqueWords.add(word);
+                }
+            }
+        });
+        
+        currentResults = results;
+        applyFilters();
+    }
+
+    function applyFilters() {
+        if(!currentResults) return;
+
+        // 1. Determine active levels based on dropdown or manual checks
+        const threshold = document.getElementById('thresholdLevel').value;
+        const levels = ['B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'Unknown'];
+        
+        // Auto-check boxes based on threshold
+        let hideLevels = [];
+        if (threshold === 'B1') hideLevels = ['B1'];
+        if (threshold === 'B2') hideLevels = ['B1', 'B2'];
+        if (threshold === 'B3') hideLevels = ['B1', 'B2', 'B3'];
+        if (threshold === 'B4') hideLevels = ['B1', 'B2', 'B3', 'B4'];
+        if (threshold === 'B5') hideLevels = ['B1', 'B2', 'B3', 'B4', 'B5'];
+
+        // Update checkboxes visually
+        levels.forEach(lvl => {
+            const cb = document.querySelector(`input[value="${lvl}"]`);
+            if(cb) {
+               cb.checked = !hideLevels.includes(lvl);
+            }
+        });
+
+        renderAll();
+    }
+    
+    function toggleManualFilter() {
+        // When user manually clicks a checkbox, reset dropdown to 'Custom' (or just ignore it)
+        // Ideally we might set dropdown to 'None' or keep as is?
+        // For now, we just re-render based on checkboxes.
+        document.getElementById('thresholdLevel').value = 'None'; 
+        renderAll();
+    }
+
+    function renderAll() {
+        const activeLevels = [];
+        document.querySelectorAll('.level-check input').forEach(cb => {
+            if(cb.checked) activeLevels.push(cb.value);
+        });
+        
+        renderStats(currentResults, activeLevels);
+        renderLists(currentResults, activeLevels);
+        renderTableList(currentResults, activeLevels);
+        renderHighlightText(allTokens, activeLevels);
+    }
+
+    function renderStats(results, activeLevels) {
+        const grid = document.getElementById('statsGrid');
+        grid.innerHTML = '';
+        
+        const allLevels = ['B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'Unknown'];
+        
+        allLevels.forEach(lvl => {
+            const count = results[lvl] ? results[lvl].length : 0;
+            const label = lvl === 'Unknown' ? '未收錄 (Unknown)' : `Book ${lvl.replace('B','')}`;
+            const isHidden = !activeLevels.includes(lvl);
+            
+            grid.innerHTML += `
+                <div class="stat-card ${lvl.toLowerCase()} ${isHidden ? 'hidden' : ''}">
+                    <span class="stat-val">${count}</span>
+                    <span class="stat-label">${label}</span>
+                </div>
+            `;
+        });
+    }
+
+    function renderHighlightText(tokens, activeLevels) {
+        let html = '';
+        tokens.forEach(token => {
+            const word = token.term;
+            
+            // Check vocab
+            let info = vocabDb[word];
+            let level = 'None';
+            
+            // Heuristic to detect if it's a "word" worth checking
+            const isWordChar = /[一-龥a-zA-Z]/.test(word);
+            
+            if (info) {
+                level = info.level;
+            } else if (token.isWordLike && !/^[\d\s\p{P}]+$/u.test(word) && isWordChar) {
+                level = 'Unknown';
+            }
+            
+            // Check if this level is active
+            const isActive = activeLevels.includes(level);
+            
+            if (level !== 'None' && isActive) {
+                 let cssClass = level === 'Unknown' ? 'bg-unknown' : `bg-${level.toLowerCase()}`;
+                 let title = info ? info.full_code : 'Unknown';
+                 html += `<span class="h-word ${cssClass}" title="${title}">${word}</span>`;
+            } else {
+                // Plain text or ignored level
+                 html += `<span class="h-word ignored">${word}</span>`;
+            }
+        });
+        document.getElementById('highlightedText').innerHTML = html;
+    }
+
+    function renderLists(results, activeLevels) {
+        const container = document.getElementById('vocabListContainer');
+        container.innerHTML = '';
+        
+        activeLevels.forEach(lvl => {
+            const words = results[lvl];
+            if (words && words.length > 0) {
+                const isUnknown = lvl === 'Unknown';
+                const levelTitle = isUnknown ? '未收錄詞彙 (Not in DB)' : `Book ${lvl.replace('B', '')} (${lvl} Level)`;
+                const badgeClass = isUnknown ? 'unknown' : lvl.toLowerCase();
+                
+                let wordsHtml = '';
+                words.forEach(w => {
+                    const lessonTag = w.lesson ? `<span class="lesson">${w.lesson}</span>` : '';
+                    wordsHtml += `<span class="word-tag ${badgeClass}">${w.word}${lessonTag}</span>`;
+                });
+
+                container.innerHTML += `
+                    <div class="vocab-group">
+                        <div class="group-header">
+                            <span>${levelTitle}</span>
+                            <span style="font-size:0.9rem; color:#999">${words.length} words</span>
+                        </div>
+                        <div class="word-list">
+                            ${wordsHtml}
+                        </div>
+                    </div>
+                `;
+            }
+        });
+        if(container.innerHTML === '') container.innerHTML = '<div style="padding:2rem;color:#999;text-align:center">No vocabulary selected to display.</div>';
+    }
+    
+    function renderTableList(results, activeLevels) {
+        const container = document.getElementById('vocabTableContainer');
+        container.innerHTML = '';
+        
+        activeLevels.forEach(lvl => {
+            const words = results[lvl];
+            if (words && words.length > 0) {
+                const isUnknown = lvl === 'Unknown';
+                const levelDisplay = isUnknown ? 'Unknown' : lvl;
+                const levelTitle = isUnknown ? '未收錄 (Unknown)' : `Book ${lvl.replace('B', '')}`;
+                
+                // Build text for copy
+                const textList = words.map(w => w.word).join('\n');
+                
+                let rows = '';
+                words.forEach(w => {
+                    const lesson = w.lesson || '-';
+                    rows += `<tr><td>${w.word}</td><td>${lesson}</td><td>${levelDisplay}</td></tr>`;
+                });
+
+                container.innerHTML += `
+                    <div class="vocab-group">
+                        <div class="group-header">
+                            <span>${levelTitle} 生詞表</span>
+                            <button class="copy-btn" onclick="copyToClipboard(this)">複製列表 Copy List</button>
+                            <div style="display:none;" class="raw-list">${textList}</div>
+                        </div>
+                        <table class="table-view">
+                            <thead>
+                                <tr>
+                                    <th style="width: 40%">詞彙 Word</th>
+                                    <th style="width: 30%">出處 Lesson</th>
+                                    <th style="width: 30%">等級 Level</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${rows}
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+            }
+        });
+        if(container.innerHTML === '') container.innerHTML = '<div style="padding:2rem;color:#999;text-align:center">No vocabulary selected to display.</div>';
+    }
+    
+    function copyToClipboard(btn) {
+        const rawList = btn.parentElement.querySelector('.raw-list').innerText;
+        navigator.clipboard.writeText(rawList).then(() => {
+            const originalText = btn.innerText;
+            btn.innerText = '已複製! Copied!';
+            setTimeout(() => { btn.innerText = originalText; }, 2000);
+        }).catch(err => {
+            console.error('Failed to copy text: ', err);
+            alert("Copy failed");
+        });
+    }
+
+    function copyAllVisible() {
+        let allText = "";
+        document.querySelectorAll('.raw-list').forEach(div => {
+            allText += div.innerText + "\n";
+        });
+        
+        if(!allText.trim()) return;
+        
+        navigator.clipboard.writeText(allText).then(() => {
+            const btn = document.querySelector('.copy-all-btn');
+            const originalText = btn.innerText;
+            btn.innerText = '所有顯示詞彙已複製! Copied All!';
+            setTimeout(() => { btn.innerText = originalText; }, 2000);
+        });
+    }
+</script>
+
+</body>
+</html>
