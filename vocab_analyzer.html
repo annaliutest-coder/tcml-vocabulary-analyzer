@@ -336,6 +336,97 @@
         }
         .table-view tr:last-child td { border-bottom: none; }
 
+        /* Responsive Design */
+        @media (max-width: 900px) {
+            body {
+                height: auto;
+                overflow-y: auto; /* Enable window scrolling on mobile */
+            }
+            
+            main {
+                flex-direction: column;
+                overflow: visible;
+                height: auto;
+            }
+
+            .input-panel {
+                width: 100%;
+                height: auto;
+                min-height: 300px;
+                border-right: none;
+                border-bottom: 1px solid var(--border);
+                flex: none;
+                padding: 1rem;
+            }
+
+            textarea {
+                min-height: 150px;
+                font-size: 16px; /* Prevent iOS zoom */
+            }
+
+            .analysis-panel {
+                width: 100%;
+                height: auto;
+                overflow-y: visible;
+                flex: none;
+                padding: 1rem;
+            }
+
+            header {
+                padding: 1rem;
+            }
+        }
+
+        @media (max-width: 600px) {
+            header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 0.5rem;
+            }
+            
+            .action-bar {
+                flex-direction: column;
+                gap: 0.5rem;
+            }
+            
+            .action-bar button {
+                width: 100%;
+                padding: 0.8rem; /* Larger touch target */
+            }
+
+            .filter-controls {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 1rem;
+            }
+            
+            .level-check {
+                display: flex;
+                padding: 0.5rem 0; /* Easy to tap */
+                width: 100%; /* Full width tap area */
+            }
+
+            select.level-select {
+                width: 100%;
+                padding: 0.6rem;
+                margin-top: 0.25rem;
+                font-size: 1rem;
+            }
+            
+            .stats-grid {
+                grid-template-columns: 1fr 1fr; /* 2 columns on mobile */
+            }
+            
+            .tab {
+                padding: 0.8rem 0.5rem;
+                font-size: 0.9rem;
+            }
+            
+            .copy-all-btn {
+                padding: 12px; /* Easy tap */
+            }
+        }
+
     </style>
 </head>
 <body>
